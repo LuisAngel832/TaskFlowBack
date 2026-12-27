@@ -1,6 +1,6 @@
 package com.TaskFlow.TaskFlow.controller;
 
-import java.nio.file.AccessDeniedException;
+import com.TaskFlow.TaskFlow.exception.AccessDeniedException;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -75,11 +75,12 @@ public class ProjectController {
     @Operation(summary = "Obtener un proyecto por ID", description = "Retorna los detalles de un proyecto específico por su ID.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Proyecto obtenido exitosamente"),
+        @ApiResponse(responseCode = "403", description = "Acceso denegado"),
         @ApiResponse(responseCode = "404", description = "Proyecto no encontrado")
     })
     @GetMapping("/{projectId}")
-    public ResponseEntity<ProjectResponse> getProject(@PathVariable Long projectId){
-        return ResponseEntity.ok(projectService.getProjectById(projectId));
+    public ResponseEntity<ProjectResponse> getProject(@PathVariable Long projectId, @AuthenticationPrincipal User user){
+        return ResponseEntity.ok(projectService.getProjectById(projectId, user.getId()));
     }
 
     @Operation(summary = "Eliminar un proyecto", description = "Elimina un proyecto existente del sistema.")
@@ -101,8 +102,8 @@ public class ProjectController {
         @ApiResponse(responseCode = "404", description = "Proyecto o usuario no encontrado")
     })
     @PostMapping("/{projectId}")
-    public ResponseEntity<AddMemberResponse> addMember(@PathVariable Long projectId, @AuthenticationPrincipal User user){
-        AddMemberResponse response = projectService.addMemberToProject(projectId, user.getId());
+    public ResponseEntity<AddMemberResponse> addMember(@PathVariable Long projectId,String userEmail, @AuthenticationPrincipal User user) throws AccessDeniedException {
+        AddMemberResponse response = projectService.addMemberToProject(projectId, userEmail, user.getId());
         return ResponseEntity.ok(response);
     }
 

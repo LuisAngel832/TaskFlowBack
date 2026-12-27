@@ -45,7 +45,7 @@ public class User implements UserDetails {
 
     @Column(nullable = false, length = 50)
     @NotBlank(message = "El nombre de usuario no puede estar vacío")
-    private String username;
+    private String name;
 
     @Column(unique = true, nullable = false, length = 100)
     @NotBlank(message = "Debe ser un correo electrónico válido")

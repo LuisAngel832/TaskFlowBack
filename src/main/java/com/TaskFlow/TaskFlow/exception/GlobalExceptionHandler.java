@@ -2,10 +2,14 @@ package com.TaskFlow.TaskFlow.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.TaskFlow.TaskFlow.dto.response.ErrorResponse;
 
@@ -53,6 +57,35 @@ public class GlobalExceptionHandler {
         ex.getBindingResult().getFieldErrors()
                 .forEach(error -> errors.put(error.getField(), error.getDefaultMessage()));
         return new ResponseEntity<>(errors, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorDetails> handleUnreadableBody(HttpMessageNotReadableException ex, WebRequest request) {
+        ErrorDetails details = new ErrorDetails(LocalDateTime.now(),
+                "El cuerpo de la petición falta o tiene un formato inválido", request.getDescription(false));
+        return new ResponseEntity<>(details, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorDetails> handleTypeMismatch(MethodArgumentTypeMismatchException ex, WebRequest request) {
+        ErrorDetails details = new ErrorDetails(LocalDateTime.now(),
+                "Valor inválido para el parámetro '" + ex.getName() + "'", request.getDescription(false));
+        return new ResponseEntity<>(details, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorDetails> handleRouteNotFound(NoResourceFoundException ex, WebRequest request) {
+        ErrorDetails details = new ErrorDetails(LocalDateTime.now(), "La ruta solicitada no existe",
+                request.getDescription(false));
+        return new ResponseEntity<>(details, HttpStatus.NOT_FOUND);
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorDetails> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+            WebRequest request) {
+        ErrorDetails details = new ErrorDetails(LocalDateTime.now(),
+                "Método " + ex.getMethod() + " no permitido en esta ruta", request.getDescription(false));
+        return new ResponseEntity<>(details, ex.getHeaders(), HttpStatus.METHOD_NOT_ALLOWED);
     }
 
     @ExceptionHandler(Exception.class)

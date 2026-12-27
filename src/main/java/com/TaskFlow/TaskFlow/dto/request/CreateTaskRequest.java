@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
@@ -25,6 +26,7 @@ public class CreateTaskRequest {
     private String assigneeEmail;
 
     @NotBlank(message = "El título de la tarea no puede estar vacío")
+    @Size(max = 100, message = "El título de la tarea no puede superar los 100 caracteres")
     @Schema(description = "Título de la tarea", example = "Implementar feature de login")
     private String title;
 
