@@ -179,18 +179,19 @@ public class TaskService {
             throw new AccessDeniedException("Solo el propietario puede asignar tareas");
         }
 
-        ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(task.getProject().getId(), userId)
-                .orElseThrow(() -> new ResourceNotFoundException("El usuario no es colaborador del proyecto"));
+        // El propietario puede recibir tareas aunque no tenga fila en project_members
+        User owner = task.getProject().getOwner();
+        User assignee = owner.getId().equals(userId)
+                ? owner
+                : projectMemberRepository.findByProjectIdAndUserId(task.getProject().getId(), userId)
+                        .map(ProjectMember::getUser)
+                        .orElseThrow(() -> new ResourceNotFoundException("El usuario no es colaborador del proyecto"));
 
         if (task.getAssignedTo() != null) {
             throw new AccessDeniedException("La tarea ya tiene un usuario asignado");
         }
 
-        if (task.getProject() != member.getProject()) {
-            throw new AccessDeniedException("La tarea no pertenece al proyecto del colaboracor");
-        }
-
-        task.setAssignedTo(member.getUser());
+        task.setAssignedTo(assignee);
 
         taskRepository.save(task);
 
@@ -246,7 +247,8 @@ public class TaskService {
     }
 
     private void assignUserToTask(Task task, Project project, String email) {
-        if (!projectMemberRepository.existsByProjectIdAndUserEmail(project.getId(), email)) {
+        if (!email.equals(project.getOwner().getEmail())
+                && !projectMemberRepository.existsByProjectIdAndUserEmail(project.getId(), email)) {
             throw new IllegalArgumentException("El usuario asignado no es miembro del proyecto");
         }
 

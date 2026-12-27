@@ -19,6 +19,7 @@ import com.TaskFlow.TaskFlow.dto.request.CreateProjectRequest;
 import com.TaskFlow.TaskFlow.dto.request.TransferOwnerRequest;
 import com.TaskFlow.TaskFlow.dto.request.UpdateProjectRequest;
 import com.TaskFlow.TaskFlow.dto.response.AddMemberResponse;
+import com.TaskFlow.TaskFlow.dto.response.MemberResponse;
 import com.TaskFlow.TaskFlow.dto.response.ProjectResponse;
 import com.TaskFlow.TaskFlow.dto.response.UpdateProjectResponse;
 import com.TaskFlow.TaskFlow.entity.User;
@@ -95,6 +96,17 @@ public class ProjectController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Listar los miembros de un proyecto", description = "Retorna el propietario y los miembros del proyecto. Solo pueden verlo ellos mismos.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Miembros obtenidos exitosamente"),
+        @ApiResponse(responseCode = "403", description = "Acceso denegado"),
+        @ApiResponse(responseCode = "404", description = "Proyecto no encontrado")
+    })
+    @GetMapping("/{projectId}/members")
+    public ResponseEntity<List<MemberResponse>> getMembers(@PathVariable Long projectId, @AuthenticationPrincipal User user){
+        return ResponseEntity.ok(projectService.getMembers(projectId, user.getId()));
+    }
+
     @Operation(summary = "Agregar un miembro a un proyecto", description = "Agrega un nuevo miembro a un proyecto existente.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Miembro agregado exitosamente"),
@@ -107,22 +119,35 @@ public class ProjectController {
         return ResponseEntity.ok(response);
     }
 
-@Operation(summary = "Remover un miembro de un proyecto", description = "Remueve al usuario autenticado de un proyecto existente.")
+    @Operation(summary = "Salir de un proyecto", description = "Obsoleto: usa DELETE /{projectId}/members/{userId}. Sin la barra final, esta ruta elimina el proyecto.", deprecated = true)
     @ApiResponses({
         @ApiResponse(responseCode = "204", description = "Miembro removido exitosamente"),
-        @ApiResponse(responseCode = "403", description = "Acceso denegado"),
+        @ApiResponse(responseCode = "400", description = "El propietario no puede salir del proyecto"),
         @ApiResponse(responseCode = "404", description = "Proyecto o miembro no encontrado")
     })
     @DeleteMapping("/{projectId}/")
     public ResponseEntity<?> removeMember(@PathVariable Long projectId, @AuthenticationPrincipal User user) throws AccessDeniedException {
-        projectService.removeMemberFromProject(projectId, user.getId());
+        projectService.removeMemberFromProject(projectId, user.getId(), user.getId());
         return ResponseEntity.noContent().build();
     }
 
-    @Operation(summary = "Transferir propiedad de un proyecto", description = "Transfiere la propiedad de un proyecto a otro usuario miembro.")
+    @Operation(summary = "Expulsar a un miembro o salir de un proyecto", description = "El propietario puede expulsar a cualquier miembro y cada miembro puede salir usando su propio ID. Sus tareas del proyecto quedan sin asignar.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Miembro removido exitosamente"),
+        @ApiResponse(responseCode = "400", description = "El propietario no puede salir del proyecto"),
+        @ApiResponse(responseCode = "403", description = "Solo el propietario puede expulsar a otros miembros"),
+        @ApiResponse(responseCode = "404", description = "Proyecto o miembro no encontrado")
+    })
+    @DeleteMapping("/{projectId}/members/{userId}")
+    public ResponseEntity<?> removeMemberById(@PathVariable Long projectId, @PathVariable Long userId, @AuthenticationPrincipal User user) throws AccessDeniedException {
+        projectService.removeMemberFromProject(projectId, userId, user.getId());
+        return ResponseEntity.noContent().build();
+    }
+
+    @Operation(summary = "Transferir propiedad de un proyecto", description = "Transfiere la propiedad de un proyecto a otro usuario miembro. El propietario anterior sigue como miembro.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Propiedad transferida exitosamente"),
-        @ApiResponse(responseCode = "400", description = "Datos inválidos"),
+        @ApiResponse(responseCode = "400", description = "Datos inválidos o el nuevo propietario no es miembro"),
         @ApiResponse(responseCode = "403", description = "Solo el propietario puede transferir el proyecto"),
         @ApiResponse(responseCode = "404", description = "Proyecto o nuevo propietario no encontrado")
     })

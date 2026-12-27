@@ -16,15 +16,18 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import com.TaskFlow.TaskFlow.dto.request.CreateTaskRequest;
 import com.TaskFlow.TaskFlow.entity.EnumPriorityTask;
 import com.TaskFlow.TaskFlow.entity.Project;
 import com.TaskFlow.TaskFlow.entity.ProjectMember;
 import com.TaskFlow.TaskFlow.entity.Task;
 import com.TaskFlow.TaskFlow.entity.User;
 import com.TaskFlow.TaskFlow.exception.AccessDeniedException;
+import com.TaskFlow.TaskFlow.exception.ResourceNotFoundException;
 import com.TaskFlow.TaskFlow.mapper.TaskMapper;
 import com.TaskFlow.TaskFlow.repository.ProjectMemberRepository;
 import com.TaskFlow.TaskFlow.repository.ProjectRepository;
@@ -52,6 +55,7 @@ class TaskServiceTest {
 
     private TaskService taskService;
     private Task task;
+    private User owner;
     private User member;
 
     @BeforeEach
@@ -59,11 +63,13 @@ class TaskServiceTest {
         taskService = new TaskService(projectRepository, taskRepository, userRepository, projectMemberRepository,
                 new TaskMapper());
 
+        owner = user(OWNER_ID);
+        owner.setEmail("owner@example.com");
         member = user(MEMBER_ID);
 
         Project project = new Project();
         project.setId(PROJECT_ID);
-        project.setOwner(user(OWNER_ID));
+        project.setOwner(owner);
 
         task = new Task();
         task.setId(TASK_ID);
@@ -127,6 +133,36 @@ class TaskServiceTest {
     }
 
     @Test
+    void ownerWithoutMembershipCanAssignTaskToThemselves() {
+        taskService.assignedTask(OWNER_ID, TASK_ID, OWNER_ID);
+
+        assertSame(owner, task.getAssignedTo());
+        verify(taskRepository).save(task);
+    }
+
+    @Test
+    void ownerWithoutMembershipCanCreateTaskForThemselves() {
+        when(userRepository.findByEmail("owner@example.com")).thenReturn(Optional.of(owner));
+        when(taskRepository.save(any())).thenAnswer(call -> call.getArgument(0));
+
+        taskService.createTask(newTaskFor("owner@example.com"), OWNER_ID);
+
+        ArgumentCaptor<Task> saved = ArgumentCaptor.forClass(Task.class);
+        verify(taskRepository).save(saved.capture());
+        assertSame(owner, saved.getValue().getAssignedTo());
+    }
+
+    @Test
+    void taskCannotBeAssignedToSomeoneWhoIsNotAMember() {
+        assertThrows(ResourceNotFoundException.class,
+                () -> taskService.assignedTask(OUTSIDER_ID, TASK_ID, OWNER_ID));
+        assertThrows(IllegalArgumentException.class,
+                () -> taskService.createTask(newTaskFor("outsider@example.com"), OWNER_ID));
+        assertNull(task.getAssignedTo());
+        verify(taskRepository, never()).save(any());
+    }
+
+    @Test
     void ownerCanUnassignTask() {
         task.setAssignedTo(member);
 
@@ -154,6 +190,11 @@ class TaskServiceTest {
                 () -> taskService.dassignedTask(TASK_ID, MEMBER_ID, OTHER_MEMBER_ID));
         assertSame(member, task.getAssignedTo());
         verify(taskRepository, never()).save(any());
+    }
+
+    private static CreateTaskRequest newTaskFor(String assigneeEmail) {
+        return new CreateTaskRequest(PROJECT_ID, assigneeEmail, "Tarea", null, "HIGH",
+                LocalDateTime.of(2099, 1, 1, 10, 0));
     }
 
     private static User user(Long id) {

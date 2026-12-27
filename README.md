@@ -32,7 +32,7 @@
 - **Permisos por proyecto** para propietario y miembros
 - **Gestión de proyectos** con transferencia de propiedad
 - **Gestión de tareas** con estados y prioridades
-- **Colaboración en equipo** - agregar/remover miembros
+- **Colaboración en equipo** - agregar, listar y expulsar miembros
 - **Auditoría automática** de creación y modificación
 - **Documentación OpenAPI/Swagger** integrada
 - **Validación de datos** robusta
@@ -146,8 +146,14 @@
 | `PUT` | `/{projectId}` | Actualizar proyecto (solo propietario) |
 | `DELETE` | `/{projectId}` | Eliminar proyecto y todas sus tareas (solo propietario) |
 | `POST` | `/{projectId}?userEmail={email}` | Agregar miembro (solo propietario) |
-| `DELETE` | `/{projectId}/` | Salir del proyecto (elimina al usuario autenticado; la barra final es necesaria) |
-| `PUT` | `/transfer-project` | Transferir propiedad (solo propietario) |
+| `GET` | `/{projectId}/members` | Listar propietario y miembros (propietario o miembros) |
+| `DELETE` | `/{projectId}/members/{userId}` | Expulsar a un miembro (solo propietario) o salir del proyecto (con tu propio ID) |
+| `DELETE` | `/{projectId}/` | Obsoleto: salir del proyecto. Usa la ruta anterior |
+| `PUT` | `/transfer-project` | Transferir propiedad a un miembro (solo propietario) |
+
+> Cuando alguien sale o es expulsado, sus tareas del proyecto quedan sin asignar. El propietario no puede salir: debe transferir el proyecto, y entonces sigue como miembro, o eliminarlo.
+
+> No uses `DELETE /{projectId}/` en código nuevo: si falta la barra final y quien llama es el propietario, se elimina el proyecto con todas sus tareas.
 
 > Si Hibernate creó tu base con una versión anterior, eliminar un proyecto con tareas sigue devolviendo un error 500: hay que recrear la clave foránea de `tasks.project_id` con `ON DELETE CASCADE`.
 
@@ -161,7 +167,7 @@
 | `PUT` | `/{taskId}` | Actualizar tarea (solo propietario) |
 | `DELETE` | `/{taskId}` | Eliminar tarea (solo propietario) |
 | `PATCH` | `/status/{taskId}` | Cambiar estado (propietario o miembros) |
-| `PUT` | `/{taskId}/assign/{userId}` | Asignar tarea a un miembro (solo propietario) |
+| `PUT` | `/{taskId}/assign/{userId}` | Asignar tarea a un miembro o al propietario (solo propietario) |
 | `PUT` | `/{taskId}/unassign/{userId}` | Desasignar tarea (propietario o usuario asignado) |
 
 > El formato de `dueDate` es `2026-02-01T10:00:00` al crear una tarea y `2026-02-01 10:00:00` al actualizarla.
@@ -186,6 +192,17 @@
   "projectName": "Mi Proyecto",
   "description": "Descripción del proyecto",
   "ownerEmail": "john@example.com"
+}
+```
+
+### Miembro
+`joinedAt` es `null` si el propietario no tiene registro de miembro.
+```json
+{
+  "userId": 5,
+  "name": "john",
+  "email": "john@example.com",
+  "joinedAt": "2026-02-01T10:00:00"
 }
 ```
 
