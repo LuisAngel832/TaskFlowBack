@@ -5,39 +5,39 @@
   <img src="https://img.shields.io/badge/JWT-Authentication-red?style=for-the-badge&logo=json-web-tokens" alt="JWT"/>
 </p>
 
-<h1 align="center">🚀 TaskFlow API</h1>
+<h1 align="center">TaskFlow API</h1>
 
 <p align="center">
   <strong>Una API RESTful moderna para gestión de proyectos y tareas colaborativas</strong>
 </p>
 
 <p align="center">
-  <a href="#-características">Características</a> •
-  <a href="#-tecnologías">Tecnologías</a> •
-  <a href="#-inicio-rápido">Inicio Rápido</a> •
-  <a href="#-endpoints">Endpoints</a> •
-  <a href="#-respuestas-de-la-api">Respuestas</a> •
-  <a href="#-contribuir">Contribuir</a>
+  <a href="#características">Características</a> •
+  <a href="#tecnologías">Tecnologías</a> •
+  <a href="#inicio-rápido">Inicio Rápido</a> •
+  <a href="#endpoints">Endpoints</a> •
+  <a href="#respuestas-de-la-api">Respuestas</a> •
+  <a href="#contribuir">Contribuir</a>
 </p>
 
 ---
 
-## 📋 Descripción
+## Descripción
 
 **TaskFlow** es una API REST robusta diseñada para la gestión eficiente de proyectos y tareas en equipos de trabajo. Permite a los usuarios crear proyectos, asignar tareas, gestionar miembros del equipo y realizar seguimiento del progreso de las actividades.
 
-## ✨ Características
+## Características
 
-- 🔐 **Autenticación segura** con JWT (JSON Web Tokens)
-- 👥 **Permisos por proyecto** para propietario y miembros
-- 📁 **Gestión de proyectos** con transferencia de propiedad
-- ✅ **Gestión de tareas** con estados y prioridades
-- 👨‍👩‍👧‍👦 **Colaboración en equipo** - agregar/remover miembros
-- 📊 **Auditoría automática** de creación y modificación
-- 📖 **Documentación OpenAPI/Swagger** integrada
-- ✔️ **Validación de datos** robusta
+- **Autenticación segura** con JWT (JSON Web Tokens)
+- **Permisos por proyecto** para propietario y miembros
+- **Gestión de proyectos** con transferencia de propiedad
+- **Gestión de tareas** con estados y prioridades
+- **Colaboración en equipo** - agregar/remover miembros
+- **Auditoría automática** de creación y modificación
+- **Documentación OpenAPI/Swagger** integrada
+- **Validación de datos** robusta
 
-## 🛠 Tecnologías
+## Tecnologías
 
 | Tecnología | Versión | Descripción |
 |------------|---------|-------------|
@@ -51,13 +51,13 @@
 | **SpringDoc OpenAPI** | Latest | Documentación de API |
 | **Maven** | 3.x | Gestión de dependencias |
 
-## 🚀 Inicio Rápido
+## Inicio Rápido
 
 ### Prerrequisitos
 
-- ☕ Java 21 o superior
-- 🐘 PostgreSQL 13+
-- 📦 Maven no es necesario: el repositorio incluye Maven Wrapper (`mvnw`)
+- Java 21 o superior
+- PostgreSQL 13+
+- Maven no es necesario: el repositorio incluye Maven Wrapper (`mvnw`)
 
 ### Instalación
 
@@ -123,12 +123,12 @@
 5. **Acceder a la documentación**
    
    Una vez iniciada la aplicación, accede a:
-   - 📖 Swagger UI: `http://localhost:8080/swagger-ui/index.html`
-   - 📄 OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+   - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
+   - OpenAPI JSON: `http://localhost:8080/v3/api-docs`
 
-## 📚 Endpoints
+## Endpoints
 
-### 🔐 Autenticación (`/api/v1/auth`)
+### Autenticación (`/api/v1/auth`)
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
@@ -136,7 +136,7 @@
 | `POST` | `/login` | Iniciar sesión |
 | `GET` | `/me` | Obtener usuario actual (requiere token) |
 
-### 📁 Proyectos (`/api/v1/projects`)
+### Proyectos (`/api/v1/projects`)
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
@@ -149,9 +149,9 @@
 | `DELETE` | `/{projectId}/` | Salir del proyecto (elimina al usuario autenticado; la barra final es necesaria) |
 | `PUT` | `/transfer-project` | Transferir propiedad (solo propietario) |
 
-> ⚠️ Si Hibernate creó tu base con una versión anterior, eliminar un proyecto con tareas sigue devolviendo un error 500: hay que recrear la clave foránea de `tasks.project_id` con `ON DELETE CASCADE`.
+> Si Hibernate creó tu base con una versión anterior, eliminar un proyecto con tareas sigue devolviendo un error 500: hay que recrear la clave foránea de `tasks.project_id` con `ON DELETE CASCADE`.
 
-### ✅ Tareas (`/api/v1/tasks`)
+### Tareas (`/api/v1/tasks`)
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
@@ -166,7 +166,7 @@
 
 > El formato de `dueDate` es `2026-02-01T10:00:00` al crear una tarea y `2026-02-01 10:00:00` al actualizarla.
 
-## 📊 Respuestas de la API
+## Respuestas de la API
 
 ### Usuario
 `token` solo tiene valor en la respuesta de `/login`; en `/register` y `/me` es `null`.
@@ -216,7 +216,7 @@
 | `MEDIUM` | Media |
 | `HIGH` | Alta |
 
-## 🔒 Autenticación
+## Autenticación
 
 La API utiliza **JWT (JSON Web Tokens)** para la autenticación. Para acceder a los endpoints protegidos:
 
@@ -246,39 +246,39 @@ curl -X POST http://localhost:8080/api/v1/projects \
   -d '{"projectName":"Mi Proyecto","description":"Mi primer proyecto"}'
 ```
 
-## 🏗 Arquitectura del Proyecto
+## Arquitectura del Proyecto
 
 ```
 src/main/java/com/TaskFlow/TaskFlow/
-├── 📄 TaskFlowApplication.java      # Clase principal
-├── 🎮 controller/                   # Controladores REST
+├── TaskFlowApplication.java      # Clase principal
+├── controller/                   # Controladores REST
 │   ├── AuthController.java
 │   ├── ProjectController.java
 │   └── TaskController.java
-├── 📦 dto/                          # Data Transfer Objects
+├── dto/                          # Data Transfer Objects
 │   ├── request/                     # DTOs de entrada
 │   └── response/                    # DTOs de salida
-├── 🗃 entity/                        # Entidades JPA
+├── entity/                       # Entidades JPA
 │   ├── User.java
 │   ├── Project.java
 │   ├── Task.java
 │   └── ...
-├── ⚠️ exception/                    # Manejo de excepciones
+├── exception/                    # Manejo de excepciones
 │   ├── GlobalExceptionHandler.java
 │   └── ...
-├── 🔄 mapper/                       # Mappers Entity <-> DTO
-├── 📚 repository/                   # Repositorios JPA
-├── 🔐 security/                     # Configuración de seguridad
+├── mapper/                       # Mappers Entity <-> DTO
+├── repository/                   # Repositorios JPA
+├── security/                     # Configuración de seguridad
 │   ├── SecurityConfig.java
 │   ├── JwtService.java
 │   └── ...
-└── ⚙️ service/                      # Lógica de negocio
+└── service/                      # Lógica de negocio
     ├── AuthService.java
     ├── ProjectService.java
     └── TaskService.java
 ```
 
-## 🧪 Testing
+## Testing
 
 Ejecutar las pruebas:
 
@@ -290,9 +290,9 @@ Ejecutar las pruebas:
 ./mvnw test
 ```
 
-> ⚠️ `./mvnw test` arranca la aplicación con tu `application.properties`: se conecta a esa base y, con `ddl-auto=update`, puede modificar su esquema. Usa una base de desarrollo.
+> `./mvnw test` arranca la aplicación con tu `application.properties`: se conecta a esa base y, con `ddl-auto=update`, puede modificar su esquema. Usa una base de desarrollo.
 
-## 🐳 Docker (Opcional)
+## Docker (Opcional)
 
 El repositorio no incluye estos archivos: son un punto de partida para crearlos en la raíz. Antes de construir la imagen, completa el paso 3 de la instalación y genera el JAR con `./mvnw package -DskipTests`.
 
@@ -339,7 +339,7 @@ volumes:
   postgres_data:
 ```
 
-## 🤝 Contribuir
+## Contribuir
 
 1. Fork el proyecto
 2. Crea tu rama de feature (`git checkout -b feature/AmazingFeature`)
@@ -348,11 +348,11 @@ volumes:
 5. Abre un Pull Request
 
 
-## 👥 Autores
+## Autores
 
 - **Luis Angel Rodriguez** - *Desarrollo inicial* - [@LuisAngel832](https://github.com/LuisAngel832)
 
-## 🙏 Agradecimientos
+## Agradecimientos
 
 - Spring Boot Team
 - Comunidad Open Source
@@ -360,9 +360,9 @@ volumes:
 ---
 
 <p align="center">
-  Hecho con ❤️ usando Spring Boot
+  Hecho con Spring Boot
 </p>
 
 <p align="center">
-  <a href="#-taskflow-api">⬆️ Volver arriba</a>
+  <a href="#taskflow-api">Volver arriba</a>
 </p>

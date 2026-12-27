@@ -17,7 +17,7 @@
 
 ## 1. Resumen ejecutivo
 
-### 🟡 Amarillo: ~80 % de completitud (estimación, no métrica; antes 🔴 ~60 %)
+### Amarillo: ~80 % de completitud (estimación, no métrica; antes Rojo, ~60 %)
 
 1. Los cinco riesgos críticos de la auditoría inicial están resueltos o descartados; las pruebas pasaron de 1 a 35.
 2. Los permisos de proyectos y tareas se comprueban en el servidor, y los errores del cliente probados ya no devuelven 500.
@@ -112,11 +112,11 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 
 | Riesgo inicial | Estado | Resolución |
 |---|---|---|
-| 1. Control de acceso roto | ✅ Resuelto **[P]** | Cinco métodos comprueban ahora al solicitante |
-| 2. Cambio `username` → `name` sin migración | ✅ No afecta a la base local **[R]** | La tabla ya usa `name`. Otra base que conserve `username` sí necesitaría renombrar la columna |
-| 3. Borrar proyectos con tareas daba 500 | ✅ Resuelto en bases nuevas **[P]** | `@OnDelete(CASCADE)` en `entity/Task.java:59`. La base local ya tenía esa regla **[R]**. Las bases creadas por Hibernate con una versión anterior deben recrear la clave foránea |
-| 4. Configuración documentada no arrancaba | ✅ Resuelto **[P]** | `application.properties.example` y `README.md` corregidos |
-| 5. Sin pruebas y errores mal clasificados | ✅ Resuelto en lo esencial **[P]** | 34 pruebas nuevas y manejadores 4xx |
+| 1. Control de acceso roto | Resuelto **[P]** | Cinco métodos comprueban ahora al solicitante |
+| 2. Cambio `username` → `name` sin migración | No afecta a la base local **[R]** | La tabla ya usa `name`. Otra base que conserve `username` sí necesitaría renombrar la columna |
+| 3. Borrar proyectos con tareas daba 500 | Resuelto en bases nuevas **[P]** | `@OnDelete(CASCADE)` en `entity/Task.java:59`. La base local ya tenía esa regla **[R]**. Las bases creadas por Hibernate con una versión anterior deben recrear la clave foránea |
+| 4. Configuración documentada no arrancaba | Resuelto **[P]** | `application.properties.example` y `README.md` corregidos |
+| 5. Sin pruebas y errores mal clasificados | Resuelto en lo esencial **[P]** | 34 pruebas nuevas y manejadores 4xx |
 
 También se corrigió el listado de proyectos, que omitía los que no tienen miembros: 1 entrada visible de 8 antes, 8 de 8 ahora **[R]**.
 
