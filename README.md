@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/Spring%20Boot-3.5.9-brightgreen?style=for-the-badge&logo=spring-boot" alt="Spring Boot"/>
+  <img src="https://img.shields.io/badge/Spring%20Boot-3.5.16-brightgreen?style=for-the-badge&logo=spring-boot" alt="Spring Boot"/>
   <img src="https://img.shields.io/badge/Java-21-orange?style=for-the-badge&logo=openjdk" alt="Java"/>
   <img src="https://img.shields.io/badge/PostgreSQL-Database-blue?style=for-the-badge&logo=postgresql" alt="PostgreSQL"/>
   <img src="https://img.shields.io/badge/JWT-Authentication-red?style=for-the-badge&logo=json-web-tokens" alt="JWT"/>
@@ -42,7 +42,7 @@
 | Tecnología | Versión | Descripción |
 |------------|---------|-------------|
 | **Java** | 21 | Lenguaje de programación |
-| **Spring Boot** | 3.5.9 | Framework principal |
+| **Spring Boot** | 3.5.16 | Framework principal |
 | **Spring Security** | 6.x | Seguridad y autenticación |
 | **Spring Data JPA** | 3.x | Persistencia de datos |
 | **PostgreSQL** | Latest | Base de datos relacional |
