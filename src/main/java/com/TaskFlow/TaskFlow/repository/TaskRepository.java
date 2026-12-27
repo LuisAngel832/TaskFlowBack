@@ -16,5 +16,14 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
            "WHERE t.assignedTo.id = :userId " +
            "OR p.owner.id = :userId " +
            "OR m.user.id = :userId")
-    List<Task> findAllTasksForUser(@Param("userId") Long userId);;
+    List<Task> findAllTasksForUser(@Param("userId") Long userId);
+
+    @Query("SELECT t FROM Task t " +
+           "JOIN t.project p " +
+           "LEFT JOIN p.members m " +
+           "WHERE p.id = :projectId " +
+           "AND (t.assignedTo.id = :userId " +
+           "OR p.owner.id = :userId " +
+           "OR m.user.id = :userId)")
+    List<Task> findAllTasksForUserByProject(@Param("userId") Long userId, @Param("projectId") Long projectId);
 }

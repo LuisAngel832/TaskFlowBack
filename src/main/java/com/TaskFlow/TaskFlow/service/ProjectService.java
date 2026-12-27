@@ -1,6 +1,6 @@
 package com.TaskFlow.TaskFlow.service;
 
-import java.nio.file.AccessDeniedException;
+import com.TaskFlow.TaskFlow.exception.AccessDeniedException;
 import java.time.LocalDateTime;
 
 import com.TaskFlow.TaskFlow.dto.request.CreateProjectRequest;
@@ -61,6 +61,8 @@ public class ProjectService {
         member.setUser(owner);
         member.setJoinedAt(LocalDateTime.now());
 
+        projectMemberRepository.save(member);
+
         return new ProjectResponse(
                 projectSaved.getId(),
                 projectSaved.getName(),
@@ -99,9 +101,15 @@ public class ProjectService {
         projectRepository.delete(project);
     }
 
-    public ProjectResponse getProjectById(Long projectId) {
+    public ProjectResponse getProjectById(Long projectId, Long requesterId) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("El proyecto no existe"));
+
+        if (!project.getOwner().getId().equals(requesterId)
+                && !projectMemberRepository.existsByProjectIdAndUserId(projectId, requesterId)) {
+            throw new AccessDeniedException("No tienes permisos para ver este proyecto");
+        }
+
         return projectMapper.toResponse(project);
     }
 
@@ -112,12 +120,24 @@ public class ProjectService {
     }
 
     @Transactional
-    public AddMemberResponse addMemberToProject(Long projectId, Long userId) {
+    public AddMemberResponse addMemberToProject(Long projectId, String userEmail, Long requesterId) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("El proyecto no existe"));
 
-        User user = userRepository.findById(userId)
+        if (!project.getOwner().getId().equals(requesterId)) {
+            throw new AccessDeniedException("Solo el propietario puede agregar miembros");
+        }
+
+        User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("El usuario no existe"));
+
+        if(user.getId().equals(project.getOwner().getId())) {
+            throw new IllegalArgumentException("El propietario ya es miembro del proyecto");
+        }
+
+        if(projectMemberRepository.existsByProjectIdAndUserId(projectId, user.getId())) {
+            throw new IllegalArgumentException("El usuario ya es miembro del proyecto");
+        }
 
         ProjectMember member = new ProjectMember();
         member.setProject(project);

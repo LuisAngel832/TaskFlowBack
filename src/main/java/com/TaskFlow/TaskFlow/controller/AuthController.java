@@ -38,8 +38,7 @@ public class AuthController {
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Usuario autenticado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = AuthResponse.class))),
-            @ApiResponse(responseCode = "404", description = "Usuario no encontrado"),
-            @ApiResponse(responseCode = "401", description = "No autenticado")
+            @ApiResponse(responseCode = "401", description = "Credenciales inválidas")
     })
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
@@ -68,7 +67,7 @@ public class AuthController {
     public ResponseEntity<AuthResponse> getCurrentUser(@AuthenticationPrincipal User user) {
         return ResponseEntity.ok(new AuthResponse(
                 user.getId(),
-                user.getUsername(),
+                user.getName(),
                 user.getEmail()));
     }
 }
