@@ -2,6 +2,7 @@ package com.TaskFlow.TaskFlow.repository;
 
 import java.util.List;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,6 +19,8 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
            "OR m.user.id = :userId")
     List<Task> findAllTasksForUser(@Param("userId") Long userId);
 
+    // Trae a los usuarios asignados y sus roles en esta consulta; si no, habría otra por cada usuario
+    @EntityGraph(attributePaths = "assignedTo.roles")
     @Query("SELECT t FROM Task t " +
            "JOIN t.project p " +
            "LEFT JOIN p.members m " +

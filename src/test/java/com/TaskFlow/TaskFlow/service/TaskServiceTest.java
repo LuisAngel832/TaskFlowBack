@@ -21,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.TaskFlow.TaskFlow.dto.request.CreateTaskRequest;
+import com.TaskFlow.TaskFlow.dto.response.TaskResponse;
 import com.TaskFlow.TaskFlow.entity.EnumPriorityTask;
 import com.TaskFlow.TaskFlow.entity.Project;
 import com.TaskFlow.TaskFlow.entity.ProjectMember;
@@ -66,6 +67,8 @@ class TaskServiceTest {
         owner = user(OWNER_ID);
         owner.setEmail("owner@example.com");
         member = user(MEMBER_ID);
+        member.setName("Miembro");
+        member.setEmail("member@example.com");
 
         Project project = new Project();
         project.setId(PROJECT_ID);
@@ -190,6 +193,30 @@ class TaskServiceTest {
                 () -> taskService.dassignedTask(TASK_ID, MEMBER_ID, OTHER_MEMBER_ID));
         assertSame(member, task.getAssignedTo());
         verify(taskRepository, never()).save(any());
+    }
+
+    @Test
+    void assigningATaskReturnsItsAssignee() {
+        assertAssignee(taskService.assignedTask(MEMBER_ID, TASK_ID, OWNER_ID),
+                MEMBER_ID, "Miembro", "member@example.com");
+    }
+
+    @Test
+    void taskWithoutAssigneeReturnsNullAssigneeFields() {
+        assertAssignee(taskService.getTaskById(PROJECT_ID, TASK_ID, OWNER_ID), null, null, null);
+    }
+
+    @Test
+    void unassigningATaskClearsItsAssigneeFields() {
+        task.setAssignedTo(member);
+
+        assertAssignee(taskService.dassignedTask(TASK_ID, MEMBER_ID, OWNER_ID), null, null, null);
+    }
+
+    private static void assertAssignee(TaskResponse response, Long id, String name, String email) {
+        assertEquals(id, response.getAssigneeId());
+        assertEquals(name, response.getAssigneeName());
+        assertEquals(email, response.getAssigneeEmail());
     }
 
     private static CreateTaskRequest newTaskFor(String assigneeEmail) {
