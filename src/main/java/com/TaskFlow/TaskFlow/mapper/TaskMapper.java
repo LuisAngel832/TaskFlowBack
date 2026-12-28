@@ -3,6 +3,7 @@ package com.TaskFlow.TaskFlow.mapper;
 import org.springframework.stereotype.Component;
 import com.TaskFlow.TaskFlow.entity.Task;
 import com.TaskFlow.TaskFlow.entity.Project;
+import com.TaskFlow.TaskFlow.entity.User;
 import com.TaskFlow.TaskFlow.entity.EnumPriorityTask;
 
 import com.TaskFlow.TaskFlow.dto.request.CreateTaskRequest;
@@ -22,6 +23,7 @@ public class TaskMapper {
     }
 
     public TaskResponse toResponse(Task task) {
+        User assignee = task.getAssignedTo();
         return new TaskResponse(
             task.getId(),
             task.getTitle(),
@@ -29,7 +31,10 @@ public class TaskMapper {
             task.getStatus().name(),
             task.getPriority().name(),
             task.getDueDate().toString(),
-            task.getProject().getId()
+            task.getProject().getId(),
+            assignee != null ? assignee.getId() : null,
+            assignee != null ? assignee.getName() : null,
+            assignee != null ? assignee.getEmail() : null
         );
     }
 }
