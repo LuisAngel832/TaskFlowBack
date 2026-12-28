@@ -1,12 +1,13 @@
 package com.TaskFlow.TaskFlow.service;
 
-import java.nio.file.AccessDeniedException;
+import com.TaskFlow.TaskFlow.exception.AccessDeniedException;
 import java.time.LocalDateTime;
 
 import com.TaskFlow.TaskFlow.dto.request.CreateProjectRequest;
 import com.TaskFlow.TaskFlow.dto.request.TransferOwnerRequest;
 import com.TaskFlow.TaskFlow.dto.request.UpdateProjectRequest;
 import com.TaskFlow.TaskFlow.dto.response.AddMemberResponse;
+import com.TaskFlow.TaskFlow.dto.response.MemberResponse;
 import com.TaskFlow.TaskFlow.dto.response.ProjectResponse;
 import com.TaskFlow.TaskFlow.dto.response.UpdateProjectResponse;
 import com.TaskFlow.TaskFlow.entity.Project;
@@ -18,11 +19,13 @@ import com.TaskFlow.TaskFlow.repository.UserRepository;
 import com.TaskFlow.TaskFlow.repository.ProjectRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 import com.TaskFlow.TaskFlow.repository.ProjectMemberRepository;
+import com.TaskFlow.TaskFlow.repository.TaskRepository;
 
 import jakarta.transaction.Transactional;
 
@@ -32,15 +35,18 @@ public class ProjectService {
     private final UserRepository userRepository;
     private final ProjectRepository projectRepository;
     private final ProjectMemberRepository projectMemberRepository;
+    private final TaskRepository taskRepository;
     private final ProjectMapper projectMapper;
 
     public ProjectService(UserRepository userRepository,
             ProjectRepository projectRepository,
             ProjectMemberRepository projectMemberRepository,
+            TaskRepository taskRepository,
             ProjectMapper projectMapper) {
         this.userRepository = userRepository;
         this.projectRepository = projectRepository;
         this.projectMemberRepository = projectMemberRepository;
+        this.taskRepository = taskRepository;
         this.projectMapper = projectMapper;
     }
 
@@ -60,6 +66,8 @@ public class ProjectService {
         member.setProject(projectSaved);
         member.setUser(owner);
         member.setJoinedAt(LocalDateTime.now());
+
+        projectMemberRepository.save(member);
 
         return new ProjectResponse(
                 projectSaved.getId(),
@@ -99,9 +107,15 @@ public class ProjectService {
         projectRepository.delete(project);
     }
 
-    public ProjectResponse getProjectById(Long projectId) {
+    public ProjectResponse getProjectById(Long projectId, Long requesterId) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("El proyecto no existe"));
+
+        if (!project.getOwner().getId().equals(requesterId)
+                && !projectMemberRepository.existsByProjectIdAndUserId(projectId, requesterId)) {
+            throw new AccessDeniedException("No tienes permisos para ver este proyecto");
+        }
+
         return projectMapper.toResponse(project);
     }
 
@@ -111,13 +125,45 @@ public class ProjectService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional
-    public AddMemberResponse addMemberToProject(Long projectId, Long userId) {
+    public List<MemberResponse> getMembers(Long projectId, Long requesterId) {
         Project project = projectRepository.findById(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("El proyecto no existe"));
 
-        User user = userRepository.findById(userId)
+        User owner = project.getOwner();
+        if (!owner.getId().equals(requesterId)
+                && !projectMemberRepository.existsByProjectIdAndUserId(projectId, requesterId)) {
+            throw new AccessDeniedException("No tienes permisos para ver los miembros de este proyecto");
+        }
+
+        List<MemberResponse> members = new ArrayList<>(projectMemberRepository.findMembersByProjectId(projectId));
+
+        // El propietario siempre aparece, aunque no tenga fila en project_members
+        if (members.stream().noneMatch(member -> member.getUserId().equals(owner.getId()))) {
+            members.add(0, new MemberResponse(owner.getId(), owner.getName(), owner.getEmail(), null));
+        }
+
+        return members;
+    }
+
+    @Transactional
+    public AddMemberResponse addMemberToProject(Long projectId, String userEmail, Long requesterId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("El proyecto no existe"));
+
+        if (!project.getOwner().getId().equals(requesterId)) {
+            throw new AccessDeniedException("Solo el propietario puede agregar miembros");
+        }
+
+        User user = userRepository.findByEmail(userEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("El usuario no existe"));
+
+        if(user.getId().equals(project.getOwner().getId())) {
+            throw new IllegalArgumentException("El propietario ya es miembro del proyecto");
+        }
+
+        if(projectMemberRepository.existsByProjectIdAndUserId(projectId, user.getId())) {
+            throw new IllegalArgumentException("El usuario ya es miembro del proyecto");
+        }
 
         ProjectMember member = new ProjectMember();
         member.setProject(project);
@@ -133,17 +179,26 @@ public class ProjectService {
     }
 
     @Transactional
-    public void removeMemberFromProject(Long projectId, Long userId) {
-        if (!projectRepository.existsById(projectId)) {
-            throw new ResourceNotFoundException("El proyecto no existe");
+    public void removeMemberFromProject(Long projectId, Long userId, Long requesterId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("El proyecto no existe"));
+
+        Long ownerId = project.getOwner().getId();
+        if (!ownerId.equals(requesterId) && !userId.equals(requesterId)) {
+            throw new AccessDeniedException("Solo el propietario puede expulsar a otros miembros");
         }
 
-        if (!userRepository.existsById(userId)) {
-            throw new ResourceNotFoundException("El usuario no existe");
+        if (ownerId.equals(userId)) {
+            throw new IllegalArgumentException(
+                    "El propietario no puede salir del proyecto: debe transferirlo o eliminarlo");
         }
 
         ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(projectId, userId)
                 .orElseThrow(() -> new ResourceNotFoundException("El miembro no existe en el proyecto"));
+
+        // Sus tareas quedan sin asignar para que el propietario pueda reasignarlas
+        taskRepository.findByProjectIdAndAssignedToId(projectId, userId)
+                .forEach(task -> task.setAssignedTo(null));
 
         projectMemberRepository.delete(member);
     }
@@ -160,6 +215,16 @@ public class ProjectService {
 
         User newOwner = userRepository.findByEmail(request.getNewOwnerEmail())
                 .orElseThrow(() -> new ResourceNotFoundException("El nuevo propietario no existe"));
+
+        if (!projectMemberRepository.existsByProjectIdAndUserId(project.getId(), newOwner.getId())) {
+            throw new IllegalArgumentException("El nuevo propietario debe ser miembro del proyecto");
+        }
+
+        // El propietario anterior sigue como miembro, aunque no tuviera fila en project_members
+        User previousOwner = project.getOwner();
+        if (!projectMemberRepository.existsByProjectIdAndUserId(project.getId(), previousOwner.getId())) {
+            projectMemberRepository.save(new ProjectMember(project, previousOwner, LocalDateTime.now()));
+        }
 
         project.setOwner(newOwner);
         projectRepository.save(project);

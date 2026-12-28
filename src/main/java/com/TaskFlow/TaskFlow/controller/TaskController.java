@@ -84,31 +84,46 @@ public class TaskController {
         @ApiResponse(responseCode = "404", description = "Tarea no encontrada")
     })
     @PatchMapping("/status/{taskId}")
-    public ResponseEntity<TaskResponse> changeStatusTask(@Parameter(description = "ID de la tarea") @PathVariable Long taskId, @Valid @RequestBody ChangeStatusRequest request) {
-        TaskResponse response = taskService.changeStatus(taskId, request);
+    public ResponseEntity<TaskResponse> changeStatusTask(@Parameter(description = "ID de la tarea") @PathVariable Long taskId, @Valid @RequestBody ChangeStatusRequest request, @AuthenticationPrincipal User user) throws AccessDeniedException {
+        TaskResponse response = taskService.changeStatus(taskId, request, user.getId());
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Obtener todas mis tareas", description = "Retorna todas las tareas asignadas al usuario autenticado.")
+    @Operation(summary = "Obtener todas mis tareas de un proyecto", description = "Retorna todas las tareas asignadas al usuario autenticado dentro de un proyecto específico.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Tareas obtenidas exitosamente"),
-        @ApiResponse(responseCode = "401", description = "No autenticado")
+        @ApiResponse(responseCode = "401", description = "No autenticado"),
+        @ApiResponse(responseCode = "404", description = "Proyecto no encontrado")
     })
-    @GetMapping
-    public ResponseEntity<List<TaskResponse>> getAllMyTask(@AuthenticationPrincipal User user) {
-        List<TaskResponse> responses = taskService.getAllMyTask(user.getId());
+    @GetMapping("/project/{projectId}")
+    public ResponseEntity<List<TaskResponse>> getAllMyTask(
+            @Parameter(description = "ID del proyecto") @PathVariable Long projectId,
+            @AuthenticationPrincipal User user) {
+        List<TaskResponse> responses = taskService.getAllMyTask(user.getId(), projectId);
         return ResponseEntity.ok(responses);
+    }
+
+    @Operation(summary = "Obtener una tarea por ID", description = "Retorna los detalles de una tarea específica por su ID.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Tarea obtenida exitosamente"),
+        @ApiResponse(responseCode = "403", description = "Acceso denegado"),
+        @ApiResponse(responseCode = "404", description = "Tarea no encontrada")
+    })
+    @GetMapping("/{projectId}/{taskId}")
+    public ResponseEntity<TaskResponse> getTaskById(@Parameter(description = "ID del proyecto") @PathVariable Long projectId, @Parameter(description = "ID de la tarea") @PathVariable Long taskId, @AuthenticationPrincipal User user) {
+        TaskResponse response = taskService.getTaskById(projectId, taskId, user.getId());
+        return ResponseEntity.ok(response);
     }
 
     @Operation(summary = "Asignar tarea a un usuario", description = "Asigna una tarea existente a un miembro del proyecto.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Tarea asignada exitosamente"),
-        @ApiResponse(responseCode = "403", description = "El usuario no es miembro del proyecto"),
+        @ApiResponse(responseCode = "403", description = "Solo el propietario del proyecto puede asignar tareas"),
         @ApiResponse(responseCode = "404", description = "Tarea o usuario no encontrado")
     })
     @PutMapping("/{taskId}/assign/{userId}")
-    public ResponseEntity<TaskResponse> assignTask(@Parameter(description = "ID de la tarea") @PathVariable Long taskId, @Parameter(description = "ID del usuario a asignar") @PathVariable Long userId) throws AccessDeniedException {
-        TaskResponse response = taskService.assignedTask(userId, taskId);
+    public ResponseEntity<TaskResponse> assignTask(@Parameter(description = "ID de la tarea") @PathVariable Long taskId, @Parameter(description = "ID del usuario a asignar") @PathVariable Long userId, @AuthenticationPrincipal User user) throws AccessDeniedException {
+        TaskResponse response = taskService.assignedTask(userId, taskId, user.getId());
         return ResponseEntity.ok(response);
     }
 
@@ -119,8 +134,8 @@ public class TaskController {
         @ApiResponse(responseCode = "404", description = "Tarea o usuario no encontrado")
     })
     @PutMapping("/{taskId}/unassign/{userId}")
-    public ResponseEntity<TaskResponse> dassignedTask(@Parameter(description = "ID de la tarea") @PathVariable Long taskId, @Parameter(description = "ID del usuario a desasignar") @PathVariable Long userId) throws AccessDeniedException {
-        TaskResponse response = taskService.dassignedTask(taskId, userId);
+    public ResponseEntity<TaskResponse> dassignedTask(@Parameter(description = "ID de la tarea") @PathVariable Long taskId, @Parameter(description = "ID del usuario a desasignar") @PathVariable Long userId, @AuthenticationPrincipal User user) throws AccessDeniedException {
+        TaskResponse response = taskService.dassignedTask(taskId, userId, user.getId());
         return ResponseEntity.ok(response);
     }
 

@@ -3,6 +3,8 @@ package com.TaskFlow.TaskFlow.dto.request;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
@@ -11,11 +13,10 @@ import lombok.Data;
 @Schema(description = "Solicitud para actualizar un proyecto existente")
 public class UpdateProjectRequest {
 
-    @NotBlank(message = "El correo electrónico del propietario no puede estar vacío")
-    @Email(message = "Debe ser un correo electrónico válido")
-    @Schema(description = "Email del propietario del proyecto para validación", example = "owner@example.com")
-    private String ownerEmail;
 
+    // Opcional: null conserva el nombre actual, pero no se admite vacío
+    @Pattern(regexp = "(?s).*\\S.*", message = "El nombre del proyecto no puede estar vacío")
+    @Size(max = 100, message = "El nombre del proyecto no puede superar los 100 caracteres")
     @Schema(description = "Nuevo nombre del proyecto (opcional)", example = "Proyecto Actualizado")
     private String projectName;
 

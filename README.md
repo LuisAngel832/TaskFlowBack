@@ -1,48 +1,48 @@
 <p align="center">
-  <img src="https://img.shields.io/badge/Spring%20Boot-3.5.9-brightgreen?style=for-the-badge&logo=spring-boot" alt="Spring Boot"/>
+  <img src="https://img.shields.io/badge/Spring%20Boot-3.5.16-brightgreen?style=for-the-badge&logo=spring-boot" alt="Spring Boot"/>
   <img src="https://img.shields.io/badge/Java-21-orange?style=for-the-badge&logo=openjdk" alt="Java"/>
   <img src="https://img.shields.io/badge/PostgreSQL-Database-blue?style=for-the-badge&logo=postgresql" alt="PostgreSQL"/>
   <img src="https://img.shields.io/badge/JWT-Authentication-red?style=for-the-badge&logo=json-web-tokens" alt="JWT"/>
 </p>
 
-<h1 align="center">🚀 TaskFlow API</h1>
+<h1 align="center">TaskFlow API</h1>
 
 <p align="center">
   <strong>Una API RESTful moderna para gestión de proyectos y tareas colaborativas</strong>
 </p>
 
 <p align="center">
-  <a href="#-características">Características</a> •
-  <a href="#-tecnologías">Tecnologías</a> •
-  <a href="#-inicio-rápido">Inicio Rápido</a> •
-  <a href="#-endpoints">Endpoints</a> •
-  <a href="#-modelos">Modelos</a> •
-  <a href="#-contribuir">Contribuir</a>
+  <a href="#características">Características</a> •
+  <a href="#tecnologías">Tecnologías</a> •
+  <a href="#inicio-rápido">Inicio Rápido</a> •
+  <a href="#endpoints">Endpoints</a> •
+  <a href="#respuestas-de-la-api">Respuestas</a> •
+  <a href="#contribuir">Contribuir</a>
 </p>
 
 ---
 
-## 📋 Descripción
+## Descripción
 
 **TaskFlow** es una API REST robusta diseñada para la gestión eficiente de proyectos y tareas en equipos de trabajo. Permite a los usuarios crear proyectos, asignar tareas, gestionar miembros del equipo y realizar seguimiento del progreso de las actividades.
 
-## ✨ Características
+## Características
 
-- 🔐 **Autenticación segura** con JWT (JSON Web Tokens)
-- 👥 **Gestión de usuarios** con roles y permisos
-- 📁 **Gestión de proyectos** con transferencia de propiedad
-- ✅ **Gestión de tareas** con estados y prioridades
-- 👨‍👩‍👧‍👦 **Colaboración en equipo** - agregar/remover miembros
-- 📊 **Auditoría automática** de creación y modificación
-- 📖 **Documentación OpenAPI/Swagger** integrada
-- ✔️ **Validación de datos** robusta
+- **Autenticación segura** con JWT (JSON Web Tokens)
+- **Permisos por proyecto** para propietario y miembros
+- **Gestión de proyectos** con transferencia de propiedad
+- **Gestión de tareas** con estados y prioridades
+- **Colaboración en equipo** - agregar, listar y expulsar miembros
+- **Auditoría automática** de creación y modificación
+- **Documentación OpenAPI/Swagger** integrada
+- **Validación de datos** robusta
 
-## 🛠 Tecnologías
+## Tecnologías
 
 | Tecnología | Versión | Descripción |
 |------------|---------|-------------|
 | **Java** | 21 | Lenguaje de programación |
-| **Spring Boot** | 3.5.9 | Framework principal |
+| **Spring Boot** | 3.5.16 | Framework principal |
 | **Spring Security** | 6.x | Seguridad y autenticación |
 | **Spring Data JPA** | 3.x | Persistencia de datos |
 | **PostgreSQL** | Latest | Base de datos relacional |
@@ -51,20 +51,20 @@
 | **SpringDoc OpenAPI** | Latest | Documentación de API |
 | **Maven** | 3.x | Gestión de dependencias |
 
-## 🚀 Inicio Rápido
+## Inicio Rápido
 
 ### Prerrequisitos
 
-- ☕ Java 21 o superior
-- 🐘 PostgreSQL 14+
-- 📦 Maven 3.8+
+- Java 21 o superior
+- PostgreSQL 13+
+- Maven no es necesario: el repositorio incluye Maven Wrapper (`mvnw`)
 
 ### Instalación
 
 1. **Clonar el repositorio**
    ```bash
-   git clone https://github.com/tu-usuario/taskflow.git
-   cd taskflow
+   git clone https://github.com/LuisAngel832/TaskFlowBack.git
+   cd TaskFlowBack
    ```
 
 2. **Configurar la base de datos**
@@ -74,117 +74,148 @@
    CREATE DATABASE taskflow_db;
    ```
 
-3. **Configurar variables de entorno**
+3. **Configurar la aplicación**
    
-   Copia el archivo de ejemplo y configura tus credenciales:
+   Copia el archivo de ejemplo. Si ya tienes un `application.properties`, este comando lo sobrescribe:
    ```bash
    cp application.properties.example src/main/resources/application.properties
    ```
    
-   Edita `application.properties`:
-   ```properties
-   # Base de datos PostgreSQL
-   spring.datasource.url=jdbc:postgresql://localhost:5432/taskflow_db
-   spring.datasource.username=tu_usuario
-   spring.datasource.password=tu_contraseña
+   Define las variables de entorno en la misma terminal en la que ejecutarás la aplicación.
    
-   # JPA
-   spring.jpa.hibernate.ddl-auto=update
-   spring.jpa.show-sql=true
-   
-   # JWT (genera una clave segura)
-   jwt.secret=tu_clave_secreta_muy_larga_y_segura
-   jwt.expiration=86400000
-   
-   # Server
-   server.port=8080
+   Linux, macOS o Git Bash:
+   ```bash
+   export DB_PASSWORD='tu_contraseña'
+   export JWT_SECRET="$(openssl rand -base64 32)"
    ```
+   
+   PowerShell:
+   ```powershell
+   $env:DB_PASSWORD = 'tu_contraseña'
+   $bytes = New-Object byte[] 32
+   [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+   $env:JWT_SECRET = [Convert]::ToBase64String($bytes)
+   ```
+   
+   | Variable | Obligatoria | Valor por defecto |
+   |----------|-------------|-------------------|
+   | `DB_PASSWORD` | Sí | - |
+   | `JWT_SECRET` | Sí, en Base64 y de 32 bytes o más | - |
+   | `DB_URL` | No | `jdbc:postgresql://localhost:5432/taskflow_db` |
+   | `DB_USERNAME` | No | `postgres` |
+   | `CORS_ALLOWED_ORIGINS` | No | `http://localhost:5173` |
+   
+   Guarda el valor de `JWT_SECRET` y reutilízalo: si cambia, los tokens emitidos dejan de ser válidos.
 
 4. **Ejecutar la aplicación**
+   
+   En Linux o macOS (`chmod` solo hace falta la primera vez):
    ```bash
+   chmod +x mvnw
    ./mvnw spring-boot:run
    ```
    
-   O en Windows:
-   ```bash
-   mvnw.cmd spring-boot:run
+   O en Windows (PowerShell):
+   ```powershell
+   .\mvnw.cmd spring-boot:run
    ```
 
 5. **Acceder a la documentación**
    
    Una vez iniciada la aplicación, accede a:
-   - 📖 Swagger UI: `http://localhost:8080/swagger-ui.html`
-   - 📄 OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+   - Swagger UI: `http://localhost:8080/swagger-ui/index.html`
+   - OpenAPI JSON: `http://localhost:8080/v3/api-docs`
 
-## 📚 Endpoints
+## Endpoints
 
-### 🔐 Autenticación (`/api/v1/auth`)
+### Autenticación (`/api/v1/auth`)
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
 | `POST` | `/register` | Registrar nuevo usuario |
 | `POST` | `/login` | Iniciar sesión |
-| `GET` | `/me` | Obtener usuario actual |
+| `GET` | `/me` | Obtener usuario actual (requiere token) |
 
-### 📁 Proyectos (`/api/v1/projects`)
+### Proyectos (`/api/v1/projects`)
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
 | `POST` | `/` | Crear proyecto |
 | `GET` | `/all` | Obtener mis proyectos |
-| `GET` | `/{projectId}` | Obtener proyecto por ID |
-| `PUT` | `/{projectId}` | Actualizar proyecto |
-| `DELETE` | `/{projectId}` | Eliminar proyecto |
-| `POST` | `/{projectId}` | Agregar miembro |
-| `DELETE` | `/{projectId}/` | Remover miembro |
-| `PUT` | `/transfer-project` | Transferir propiedad |
+| `GET` | `/{projectId}` | Obtener proyecto por ID (propietario o miembros) |
+| `PUT` | `/{projectId}` | Actualizar proyecto (solo propietario) |
+| `DELETE` | `/{projectId}` | Eliminar proyecto y todas sus tareas (solo propietario) |
+| `POST` | `/{projectId}?userEmail={email}` | Agregar miembro (solo propietario) |
+| `GET` | `/{projectId}/members` | Listar propietario y miembros (propietario o miembros) |
+| `DELETE` | `/{projectId}/members/{userId}` | Expulsar a un miembro (solo propietario) o salir del proyecto (con tu propio ID) |
+| `DELETE` | `/{projectId}/` | Obsoleto: salir del proyecto. Usa la ruta anterior |
+| `PUT` | `/transfer-project` | Transferir propiedad a un miembro (solo propietario) |
 
-### ✅ Tareas (`/api/v1/tasks`)
+> Cuando alguien sale o es expulsado, sus tareas del proyecto quedan sin asignar. El propietario no puede salir: debe transferir el proyecto, y entonces sigue como miembro, o eliminarlo.
+
+> No uses `DELETE /{projectId}/` en código nuevo: si falta la barra final y quien llama es el propietario, se elimina el proyecto con todas sus tareas.
+
+> Si Hibernate creó tu base con una versión anterior, eliminar un proyecto con tareas sigue devolviendo un error 500: hay que recrear la clave foránea de `tasks.project_id` con `ON DELETE CASCADE`.
+
+### Tareas (`/api/v1/tasks`)
 
 | Método | Endpoint | Descripción |
 |--------|----------|-------------|
-| `POST` | `/` | Crear tarea |
-| `GET` | `/` | Obtener mis tareas |
-| `PUT` | `/{taskId}` | Actualizar tarea |
-| `DELETE` | `/{taskId}` | Eliminar tarea |
-| `PATCH` | `/status/{taskId}` | Cambiar estado |
-| `PUT` | `/{taskId}/assign/{userId}` | Asignar tarea |
-| `PUT` | `/{taskId}/unassign/{userId}` | Desasignar tarea |
+| `POST` | `/` | Crear tarea (solo propietario) |
+| `GET` | `/project/{projectId}` | Obtener las tareas de un proyecto |
+| `GET` | `/{projectId}/{taskId}` | Obtener tarea por ID (propietario o miembros) |
+| `PUT` | `/{taskId}` | Actualizar tarea (solo propietario) |
+| `DELETE` | `/{taskId}` | Eliminar tarea (solo propietario) |
+| `PATCH` | `/status/{taskId}` | Cambiar estado (propietario o miembros) |
+| `PUT` | `/{taskId}/assign/{userId}` | Asignar tarea a un miembro o al propietario (solo propietario) |
+| `PUT` | `/{taskId}/unassign/{userId}` | Desasignar tarea (propietario o usuario asignado) |
 
-## 📊 Modelos de Datos
+> El formato de `dueDate` es `2026-02-01T10:00:00` al crear una tarea y `2026-02-01 10:00:00` al actualizarla.
 
-### Usuario (User)
+## Respuestas de la API
+
+### Usuario
+`token` solo tiene valor en la respuesta de `/login`; en `/register` y `/me` es `null`.
 ```json
 {
   "id": 1,
-  "username": "john_doe",
+  "username": "john",
   "email": "john@example.com",
-  "roles": ["USER"]
+  "token": "<tu_token_jwt>"
 }
 ```
 
-### Proyecto (Project)
+### Proyecto
 ```json
 {
   "id": 1,
-  "name": "Mi Proyecto",
+  "projectName": "Mi Proyecto",
   "description": "Descripción del proyecto",
-  "owner": { ... },
-  "members": [ ... ]
+  "ownerEmail": "john@example.com"
 }
 ```
 
-### Tarea (Task)
+### Miembro
+`joinedAt` es `null` si el propietario no tiene registro de miembro.
+```json
+{
+  "userId": 5,
+  "name": "john",
+  "email": "john@example.com",
+  "joinedAt": "2026-02-01T10:00:00"
+}
+```
+
+### Tarea
 ```json
 {
   "id": 1,
-  "title": "Implementar feature",
+  "taskName": "Implementar feature",
   "description": "Descripción de la tarea",
   "status": "TO_DO",
   "priority": "HIGH",
-  "dueDate": "2026-02-01T10:00:00",
-  "project": { ... },
-  "assignedTo": { ... }
+  "dueDate": "2026-02-01T10:00",
+  "projectId": 1
 }
 ```
 
@@ -202,23 +233,23 @@
 | `MEDIUM` | Media |
 | `HIGH` | Alta |
 
-## 🔒 Autenticación
+## Autenticación
 
 La API utiliza **JWT (JSON Web Tokens)** para la autenticación. Para acceder a los endpoints protegidos:
 
-1. **Registrar/Iniciar sesión** para obtener el token
+1. **Registrarse e iniciar sesión**: el token se obtiene en `/login` y dura 240 minutos
 2. **Incluir el token** en el header de las peticiones:
    ```
    Authorization: Bearer <tu_token_jwt>
    ```
 
-### Ejemplo de uso con cURL
+### Ejemplo de uso con cURL (Bash o Git Bash)
 
 ```bash
 # Registrar usuario
 curl -X POST http://localhost:8080/api/v1/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"username":"john","email":"john@example.com","password":"password123"}'
+  -d '{"name":"john","email":"john@example.com","password":"password123"}'
 
 # Login
 curl -X POST http://localhost:8080/api/v1/auth/login \
@@ -229,54 +260,58 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
 curl -X POST http://localhost:8080/api/v1/projects \
   -H "Content-Type: application/json" \
   -H "Authorization: Bearer <tu_token>" \
-  -d '{"name":"Mi Proyecto","description":"Descripción"}'
+  -d '{"projectName":"Mi Proyecto","description":"Mi primer proyecto"}'
 ```
 
-## 🏗 Arquitectura del Proyecto
+## Arquitectura del Proyecto
 
 ```
 src/main/java/com/TaskFlow/TaskFlow/
-├── 📄 TaskFlowApplication.java      # Clase principal
-├── 🎮 controller/                   # Controladores REST
+├── TaskFlowApplication.java      # Clase principal
+├── controller/                   # Controladores REST
 │   ├── AuthController.java
 │   ├── ProjectController.java
 │   └── TaskController.java
-├── 📦 dto/                          # Data Transfer Objects
+├── dto/                          # Data Transfer Objects
 │   ├── request/                     # DTOs de entrada
 │   └── response/                    # DTOs de salida
-├── 🗃 entity/                        # Entidades JPA
+├── entity/                       # Entidades JPA
 │   ├── User.java
 │   ├── Project.java
 │   ├── Task.java
 │   └── ...
-├── ⚠️ exception/                    # Manejo de excepciones
+├── exception/                    # Manejo de excepciones
 │   ├── GlobalExceptionHandler.java
 │   └── ...
-├── 🔄 mapper/                       # Mappers Entity <-> DTO
-├── 📚 repository/                   # Repositorios JPA
-├── 🔐 security/                     # Configuración de seguridad
+├── mapper/                       # Mappers Entity <-> DTO
+├── repository/                   # Repositorios JPA
+├── security/                     # Configuración de seguridad
 │   ├── SecurityConfig.java
 │   ├── JwtService.java
 │   └── ...
-└── ⚙️ service/                      # Lógica de negocio
+└── service/                      # Lógica de negocio
     ├── AuthService.java
     ├── ProjectService.java
     └── TaskService.java
 ```
 
-## 🧪 Testing
+## Testing
 
 Ejecutar las pruebas:
 
 ```bash
+# Pruebas que no necesitan base de datos ni application.properties
+./mvnw test '-Dtest=!TaskFlowApplicationTests'
+
 # Todas las pruebas
 ./mvnw test
-
-# Con cobertura
-./mvnw test jacoco:report
 ```
 
-## 🐳 Docker (Opcional)
+> `./mvnw test` arranca la aplicación con tu `application.properties`: se conecta a esa base y, con `ddl-auto=update`, puede modificar su esquema. Usa una base de desarrollo.
+
+## Docker (Opcional)
+
+El repositorio no incluye estos archivos: son un punto de partida para crearlos en la raíz. Antes de construir la imagen, completa el paso 3 de la instalación y genera el JAR con `./mvnw package -DskipTests`.
 
 ```dockerfile
 # Dockerfile
@@ -289,23 +324,31 @@ ENTRYPOINT ["java", "-jar", "app.jar"]
 
 ```yaml
 # docker-compose.yml
-version: '3.8'
 services:
   app:
     build: .
     ports:
       - "8080:8080"
     environment:
-      - SPRING_DATASOURCE_URL=jdbc:postgresql://db:5432/taskflow_db
+      - DB_URL=jdbc:postgresql://db:5432/taskflow_db
+      - DB_USERNAME=taskflow
+      - DB_PASSWORD=${DB_PASSWORD}
+      - JWT_SECRET=${JWT_SECRET}
     depends_on:
-      - db
-  
+      db:
+        condition: service_healthy
+
   db:
     image: postgres:15-alpine
     environment:
       - POSTGRES_DB=taskflow_db
       - POSTGRES_USER=taskflow
-      - POSTGRES_PASSWORD=taskflow123
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U taskflow -d taskflow_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -313,7 +356,7 @@ volumes:
   postgres_data:
 ```
 
-## 🤝 Contribuir
+## Contribuir
 
 1. Fork el proyecto
 2. Crea tu rama de feature (`git checkout -b feature/AmazingFeature`)
@@ -322,11 +365,11 @@ volumes:
 5. Abre un Pull Request
 
 
-## 👥 Autores
+## Autores
 
 - **Luis Angel Rodriguez** - *Desarrollo inicial* - [@LuisAngel832](https://github.com/LuisAngel832)
 
-## 🙏 Agradecimientos
+## Agradecimientos
 
 - Spring Boot Team
 - Comunidad Open Source
@@ -334,9 +377,9 @@ volumes:
 ---
 
 <p align="center">
-  Hecho con ❤️ usando Spring Boot
+  Hecho con Spring Boot
 </p>
 
 <p align="center">
-  <a href="#-taskflow-api">⬆️ Volver arriba</a>
+  <a href="#taskflow-api">Volver arriba</a>
 </p>

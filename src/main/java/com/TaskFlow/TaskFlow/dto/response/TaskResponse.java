@@ -10,7 +10,7 @@ import lombok.Data;
 public class TaskResponse {
 
     @Schema(description = "ID de la tarea", example = "1")
-    private Long taskId;
+    private Long id;
 
     @Schema(description = "Título de la tarea", example = "Implementar login")
     private String taskName;

@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 import com.fasterxml.jackson.annotation.JsonFormat;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 
@@ -13,6 +15,9 @@ import lombok.Data;
 @Schema(description = "Solicitud para actualizar una tarea existente")
 public class UpdateTaskRequest {
 
+    // Opcional: null conserva el título actual, pero no se admite vacío
+    @Pattern(regexp = "(?s).*\\S.*", message = "El título de la tarea no puede estar vacío")
+    @Size(max = 100, message = "El título de la tarea no puede superar los 100 caracteres")
     @Schema(description = "Nuevo título de la tarea", example = "Título actualizado")
     private String title;
 

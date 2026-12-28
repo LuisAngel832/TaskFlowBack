@@ -16,6 +16,6 @@ public interface ProjectRepository extends JpaRepository<Project, Long> {
 
     Optional<Project> findByIdAndOwnerEmail(Long id, String email);
 
-    @Query("SELECT p FROM Project p JOIN p.members m WHERE m.user.id = :userId OR p.owner.id = :userId")
+    @Query("SELECT DISTINCT p FROM Project p LEFT JOIN p.members m WHERE m.user.id = :userId OR p.owner.id = :userId")
     List<Project> findAllByUserIdInvolved(Long userId);
 }

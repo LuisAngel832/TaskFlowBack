@@ -2,6 +2,9 @@ package com.TaskFlow.TaskFlow.entity;
 
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -53,6 +56,7 @@ public class Task extends Auditable {
 
     @ManyToOne(fetch =  FetchType.LAZY)
     @JoinColumn(name = "project_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     @NotNull(message = "El proyecto asociado no puede estar vacío")
     private Project project;
 

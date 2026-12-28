@@ -109,14 +109,14 @@ public class TaskService {
 
     }
 
-    public TaskResponse changeStatus(Long taskId, ChangeStatusRequest request) throws AccessDeniedException {
+    public TaskResponse changeStatus(Long taskId, ChangeStatusRequest request, Long userId) throws AccessDeniedException {
 
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tarea no encontrada"));
 
         boolean isMember = projectMemberRepository.existsByProjectIdAndUserId(task.getProject().getId(),
-                request.getUserId());
-        boolean isOwner = task.getProject().getOwner().getId().equals(request.getUserId());
+                userId);
+        boolean isOwner = task.getProject().getOwner().getId().equals(userId);
 
         if (!isMember && !isOwner) {
             throw new AccessDeniedException("No tienes permiso para cambiar el estado");
@@ -132,12 +132,16 @@ public class TaskService {
         return taskMapper.toResponse(task);
     }
 
-    public List<TaskResponse> getAllMyTask(Long userId) {
+    public List<TaskResponse> getAllMyTask(Long userId, Long projectId) {
         if (!userRepository.existsById(userId)) {
             throw new ResourceNotFoundException("Usuario no encontrado");
         }
 
-        List<Task> listTask = taskRepository.findAllTasksForUser(userId);
+        if (!projectRepository.existsById(projectId)) {
+            throw new ResourceNotFoundException("Proyecto no encontrado");
+        }
+
+        List<Task> listTask = taskRepository.findAllTasksForUserByProject(userId, projectId);
 
         if (listTask.isEmpty()) {
             return new ArrayList<>();
@@ -148,24 +152,46 @@ public class TaskService {
                 .collect(Collectors.toList());
     }
 
+    public TaskResponse getTaskById(Long projectId, Long taskId, Long requesterId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Proyecto no encontrado"));
+
+        if (!project.getOwner().getId().equals(requesterId)
+                && !projectMemberRepository.existsByProjectIdAndUserId(projectId, requesterId)) {
+            throw new AccessDeniedException("No tienes permiso para ver esta tarea");
+        }
+
+        Task task = taskRepository.findById(taskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Tarea no encontrada"));
+        if (!task.getProject().getId().equals(project.getId())) {
+            throw new AccessDeniedException("La tarea no pertenece al proyecto");
+        }
+        return taskMapper.toResponse(task);
+    }
+
     @Transactional
-    public TaskResponse assignedTask(Long userId, Long taskId) throws AccessDeniedException {
+    public TaskResponse assignedTask(Long userId, Long taskId, Long requesterId) throws AccessDeniedException {
 
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tarea no encontrada"));
 
-        ProjectMember member = projectMemberRepository.findByProjectIdAndUserId(task.getProject().getId(), userId)
-                .orElseThrow(() -> new ResourceNotFoundException("El usuario no es colaborador del proyecto"));
+        if (!task.getProject().getOwner().getId().equals(requesterId)) {
+            throw new AccessDeniedException("Solo el propietario puede asignar tareas");
+        }
+
+        // El propietario puede recibir tareas aunque no tenga fila en project_members
+        User owner = task.getProject().getOwner();
+        User assignee = owner.getId().equals(userId)
+                ? owner
+                : projectMemberRepository.findByProjectIdAndUserId(task.getProject().getId(), userId)
+                        .map(ProjectMember::getUser)
+                        .orElseThrow(() -> new ResourceNotFoundException("El usuario no es colaborador del proyecto"));
 
         if (task.getAssignedTo() != null) {
             throw new AccessDeniedException("La tarea ya tiene un usuario asignado");
         }
 
-        if (task.getProject() != member.getProject()) {
-            throw new AccessDeniedException("La tarea no pertenece al proyecto del colaboracor");
-        }
-
-        task.setAssignedTo(member.getUser());
+        task.setAssignedTo(assignee);
 
         taskRepository.save(task);
 
@@ -173,20 +199,27 @@ public class TaskService {
     }
 
     @Transactional
-    public TaskResponse dassignedTask(Long taskId, Long requesterId) throws AccessDeniedException {
+    public TaskResponse dassignedTask(Long taskId, Long userId, Long requesterId) throws AccessDeniedException {
 
         Task task = taskRepository.findById(taskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Tarea no encontrada"));
+
+        boolean isOwner = task.getProject().getOwner().getId().equals(requesterId);
+        boolean isAssignee = task.getAssignedTo() != null && task.getAssignedTo().getId().equals(requesterId);
+
+        if (!isOwner && !isAssignee) {
+            throw new AccessDeniedException("No tienes permiso para desasignar esta tarea");
+        }
 
         if (task.getAssignedTo() == null) {
             throw new ResourceNotFoundException("No hay ningun usuario asignado");
         }
 
-        if (!userRepository.existsById(requesterId)) {
+        if (!userRepository.existsById(userId)) {
             throw new ResourceNotFoundException("Usuario no encontrado");
         }
 
-        if(!task.getAssignedTo().getId().equals(requesterId)) {
+        if(!task.getAssignedTo().getId().equals(userId)) {
             throw new AccessDeniedException("No tienes permiso para desasignar esta tarea");
         }
 
@@ -214,7 +247,8 @@ public class TaskService {
     }
 
     private void assignUserToTask(Task task, Project project, String email) {
-        if (!projectMemberRepository.existsByProjectIdAndUserEmail(project.getId(), email)) {
+        if (!email.equals(project.getOwner().getEmail())
+                && !projectMemberRepository.existsByProjectIdAndUserEmail(project.getId(), email)) {
             throw new IllegalArgumentException("El usuario asignado no es miembro del proyecto");
         }
 
