@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -38,11 +39,12 @@ public class AuthController {
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Usuario autenticado", content = @Content(mediaType = "application/json", schema = @Schema(implementation = AuthResponse.class))),
-            @ApiResponse(responseCode = "401", description = "Credenciales inválidas")
+            @ApiResponse(responseCode = "401", description = "Credenciales inválidas"),
+            @ApiResponse(responseCode = "429", description = "Demasiados intentos fallidos. Retry-After indica los segundos de espera")
     })
     @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-        return ResponseEntity.ok(authService.loginUser(request));
+    public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request, HttpServletRequest httpRequest) {
+        return ResponseEntity.ok(authService.loginUser(request, httpRequest.getRemoteAddr()));
     }
 
     @Operation(summary = "Registrar un usuario nuevo", description = """
@@ -50,11 +52,14 @@ public class AuthController {
             """)
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "Usuario registrado exitosamente", content = @Content(mediaType = "application/json", schema = @Schema(implementation = AuthResponse.class))),
-            @ApiResponse(responseCode = "400", description = "Datos inválidos o correo ya en uso")
+            @ApiResponse(responseCode = "400", description = "Datos inválidos o correo ya en uso"),
+            @ApiResponse(responseCode = "429", description = "Demasiados registros. Retry-After indica los segundos de espera")
     })
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        return new ResponseEntity<>(authService.registerUser(request), HttpStatus.CREATED);
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request,
+            HttpServletRequest httpRequest) {
+        return new ResponseEntity<>(authService.registerUser(request, httpRequest.getRemoteAddr()),
+                HttpStatus.CREATED);
     }
 
     @Operation(summary = "Obtener información del usuario autenticado", description = "Retorna la información del usuario actualmente autenticado.")

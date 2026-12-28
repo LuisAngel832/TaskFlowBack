@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.Duration;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -63,6 +64,14 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void tooManyAttemptsReturns429WithRetryAfterHeader() throws Exception {
+        mockMvc.perform(get("/limited"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", "900"))
+                .andExpect(jsonPath("$.message").value("Demasiados intentos. Vuelve a probar en 15 min"));
+    }
+
+    @Test
     void unexpectedErrorStillReturns500() throws Exception {
         mockMvc.perform(get("/failure")).andExpect(status().isInternalServerError());
     }
@@ -82,6 +91,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/missing")
         void missing() throws NoResourceFoundException {
             throw new NoResourceFoundException(HttpMethod.GET, "missing");
+        }
+
+        @GetMapping("/limited")
+        void limited() {
+            throw new TooManyAttemptsException(Duration.ofMinutes(15));
         }
 
         @GetMapping("/failure")
