@@ -2,7 +2,7 @@
 
 - **Auditoría inicial:** 2026-12-25, solo lectura.
 - **Última actualización:** 2026-12-27.
-- **Versión descrita:** `develop` en `9b5df58`, más el límite de intentos de la rama `feature/auth-attempt-limit`. `master` no incluye todavía ninguna de las correcciones hechas desde la auditoría inicial.
+- **Versión descrita:** `develop` en `9b5df58`, más el límite de intentos de la rama `feature/auth-attempt-limit`. Desde el 2026-12-27, `master` incluye todo lo anterior al límite de intentos (pull request 23).
 - **Rutas:** `controller/`, `service/`, `entity/`, etc. son relativas a `src/main/java/com/TaskFlow/TaskFlow/`.
 
 **Cómo se verificó**
@@ -22,7 +22,7 @@
 
 1. Los cinco riesgos críticos iniciales están resueltos o descartados. Los permisos, la gestión de miembros y los intentos de login y registro se controlan en el servidor.
 2. Hay 62 pruebas automáticas, que el CI ejecuta en cada push y pull request. Ninguna usa base de datos.
-3. Para desplegar con garantías faltan migraciones versionadas, pruebas con base de datos y configuración de producción. Además, `master` sigue sin las correcciones.
+3. Para desplegar con garantías faltan migraciones versionadas, pruebas con base de datos y configuración de producción.
 
 ---
 
@@ -130,26 +130,26 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 
 ### Top 5 actual
 
-1. **`master` no tiene las correcciones.**
-   - **Impacto:** es la rama por defecto; quien la clone o despliegue obtiene la versión con los fallos de permisos.
-   - **Causa:** los pull requests 19 a 22 solo se fusionaron en `develop` **[G]**.
-   - **Acción:** probar el frontend con la nueva API y llevar `develop` a `master`.
-2. **El esquema real no está en el repositorio.**
+1. **El esquema real no está en el repositorio.**
    - **Impacto:** una instalación nueva puede diferir de la base local, que tiene reglas y valores por defecto propios **[R]**.
    - **Causa:** `ddl-auto=update` y ausencia de migraciones.
    - **Acción:** adoptar Flyway y `ddl-auto=validate`. Es una dependencia nueva.
-3. **Las consultas no tienen prueba permanente.**
+2. **Las consultas no tienen prueba permanente.**
    - **Impacto:** un fallo como el del listado de proyectos podría volver sin que el CI lo detecte.
    - **Causa:** las pruebas del repositorio simulan la base de datos.
    - **Acción:** añadir pruebas con Testcontainers. Es una dependencia nueva.
-4. **Las ramas no están protegidas.**
+3. **Las ramas no están protegidas.**
    - **Impacto:** se puede fusionar con el CI en rojo o subir directamente a `master`.
    - **Causa:** `master` y `develop` no tienen protección, y la regla `main` está desactivada **[G]**.
    - **Acción:** exigir el CI y un pull request en ambas ramas.
-5. **Quedan 12 avisos de seguridad en las dependencias.**
+4. **Quedan 12 avisos de seguridad en las dependencias.**
    - **Impacto:** no se ha comprobado cuáles afectan a esta API. El de `jjwt` trata de tokens cifrados, y aquí se usan firmados.
    - **Causa:** los más graves no tienen corrección para Spring Boot 3.5.
    - **Acción:** pasar a Spring Boot 4 cuando haya pruebas con base de datos, y retirar entonces las versiones fijadas en `pom.xml:32`.
+5. **Un token robado no se puede anular.**
+   - **Impacto:** sirve hasta que caduca, 240 minutos con la configuración de ejemplo.
+   - **Causa:** no hay cierre de sesión ni revocación, y el filtro descarta los errores sin registrarlos (`security/JwtAuthenticationFilter.java:64`) **[C]**.
+   - **Acción:** decidir si hace falta revocar tokens y registrar los errores del filtro.
 
 ### Límites conocidos del control de intentos
 
@@ -178,7 +178,7 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 
 | Orden | Paso | Condición de parada |
 |---|---|---|
-| 1 | Probar el frontend con `develop` y llevarlo a `master` | Requiere autorización |
+| 1 | Llevar el límite de intentos a `master`, tras probarlo con el frontend | Requiere autorización |
 | 2 | Proteger `master` y `develop`, y exigir el CI | Ajuste en GitHub |
 | 3 | Mostrar a quién está asignada cada tarea | **Sí: cambia la API** |
 | 4 | Migraciones con Flyway y pruebas con Testcontainers | **Sí: esquema y dependencias nuevas** |
