@@ -14,8 +14,16 @@ spring.jpa.show-sql=true
 taskflow.security.jwt.secret=${JWT_SECRET}
 taskflow.security.jwt.expiration-min=240
 
+# Límites de intentos: fallos de login por cuenta e IP, fallos de login por IP y registros por IP
+taskflow.security.attempts.login-per-account=5
+taskflow.security.attempts.login-per-ip=30
+taskflow.security.attempts.register-per-ip=10
+taskflow.security.attempts.window-min=15
+
 # CORS: origen del frontend (uno solo)
 spring.cors.allowed-origins=${CORS_ALLOWED_ORIGINS:http://localhost:5173}
 
 # Server
 server.port=8080
+# Descomenta esta línea si la API está detrás de un proxy, para distinguir la IP de cada usuario
+# server.forward-headers-strategy=native

@@ -13,6 +13,7 @@ import com.TaskFlow.TaskFlow.entity.User;
 import com.TaskFlow.TaskFlow.exception.BadCredentialsException;
 import com.TaskFlow.TaskFlow.exception.EmailAlreadyExistsException;
 import com.TaskFlow.TaskFlow.repository.UserRepository;
+import com.TaskFlow.TaskFlow.security.AuthAttemptLimiter;
 import com.TaskFlow.TaskFlow.security.JwtService;
 
 import jakarta.transaction.Transactional;
@@ -26,12 +27,19 @@ public class AuthService {
 
     private final JwtService jwtService;
 
+    private final AuthAttemptLimiter attemptLimiter;
+
+    private final String unknownUserHash;
+
     public AuthService(UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            JwtService jwtService) {
+            JwtService jwtService,
+            AuthAttemptLimiter attemptLimiter) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.attemptLimiter = attemptLimiter;
+        this.unknownUserHash = passwordEncoder.encode("unknown-user");
     }
 
     /**
@@ -39,10 +47,11 @@ public class AuthService {
      * - Enviar email de verificación
      * - Validar formato de email con regex
      * - Validar fortaleza de contraseña
-     * - Implementar rate limiting para evitar spam de registros
      */
     @Transactional
-    public AuthResponse registerUser(RegisterRequest registerRequest) {
+    public AuthResponse registerUser(RegisterRequest registerRequest, String clientIp) {
+
+        attemptLimiter.countRegistration(clientIp);
 
         if (userRepository.existsByEmail(registerRequest.getEmail())) {
             throw new EmailAlreadyExistsException("El correo electrónico ya está en uso");
@@ -61,17 +70,23 @@ public class AuthService {
         return new AuthResponse(user.getId(), user.getName(), user.getEmail());
     }
 
-    public AuthResponse loginUser(LoginRequest loginRequest) {
+    public AuthResponse loginUser(LoginRequest loginRequest, String clientIp) {
 
-        User user = userRepository.findByEmail(loginRequest.getEmail())
-                .orElseThrow(() -> new BadCredentialsException("Credenciales inválidas"));
+        attemptLimiter.countLogin(loginRequest.getEmail(), clientIp);
 
-        if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPasswordHash())) {
+        User user = userRepository.findByEmail(loginRequest.getEmail()).orElse(null);
+
+        // Se comprueba un hash aunque el correo no exista: si no, la respuesta rápida lo delataría
+        String passwordHash = user != null ? user.getPasswordHash() : unknownUserHash;
+        boolean passwordMatches = passwordEncoder.matches(loginRequest.getPassword(), passwordHash);
+
+        if (user == null || !passwordMatches) {
             throw new BadCredentialsException("Credenciales inválidas");
         }
 
+        attemptLimiter.loginSucceeded(loginRequest.getEmail(), clientIp);
+
         String token = jwtService.generateToken(user);
-        System.out.println("user: " + user.getName() );
 
         return new AuthResponse(user.getId(), user.getName(), user.getEmail(), token);
     }
