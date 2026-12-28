@@ -1,8 +1,8 @@
 # AUDIT_STATUS: TaskFlow API
 
 - **Auditoría inicial:** 2026-12-25, solo lectura.
-- **Última actualización:** 2026-12-26, tras aplicar las correcciones aprobadas.
-- **Versión descrita:** rama `feature/fixReadme`, commit `e5eb786` más los cambios locales **sin commit**. El repositorio remoto no contiene estas correcciones.
+- **Última actualización:** 2026-12-27.
+- **Versión descrita:** `develop` en `9b5df58`, más el límite de intentos de la rama `feature/auth-attempt-limit`. `master` no incluye todavía ninguna de las correcciones hechas desde la auditoría inicial.
 - **Rutas:** `controller/`, `service/`, `entity/`, etc. son relativas a `src/main/java/com/TaskFlow/TaskFlow/`.
 
 **Cómo se verificó**
@@ -11,17 +11,18 @@
 |---|---|
 | **[P]** | Probado con JDK 21: prueba automatizada, o petición HTTP en una copia aislada con H2 en memoria |
 | **[R]** | Comprobado en el PostgreSQL local con una conexión de solo lectura |
+| **[G]** | Comprobado en GitHub |
 | **[C]** | Leído en el código o la configuración, sin ejecutarlo |
 
 ---
 
 ## 1. Resumen ejecutivo
 
-### Amarillo: ~80 % de completitud (estimación, no métrica; antes Rojo, ~60 %)
+### Amarillo: ~85 % de completitud (estimación, no métrica; en la auditoría inicial, Rojo, ~60 %)
 
-1. Los cinco riesgos críticos de la auditoría inicial están resueltos o descartados; las pruebas pasaron de 1 a 35.
-2. Los permisos de proyectos y tareas se comprueban en el servidor, y los errores del cliente probados ya no devuelven 500.
-3. Para desplegar con garantías faltan CI, migraciones versionadas, pruebas con base de datos y límite de intentos de login.
+1. Los cinco riesgos críticos iniciales están resueltos o descartados. Los permisos, la gestión de miembros y los intentos de login y registro se controlan en el servidor.
+2. Hay 62 pruebas automáticas, que el CI ejecuta en cada push y pull request. Ninguna usa base de datos.
+3. Para desplegar con garantías faltan migraciones versionadas, pruebas con base de datos y configuración de producción. Además, `master` sigue sin las correcciones.
 
 ---
 
@@ -37,7 +38,7 @@
 | Auditoría de creación y modificación | Notificaciones, comentarios y adjuntos |
 | Documentación OpenAPI | Infraestructura de producción |
 
-**Stack:** Java 21, Spring Boot 3.5.9, Spring Security, Spring Data JPA, PostgreSQL, jjwt 0.12.5, springdoc 2.8.4, Lombok y Maven (`pom.xml`).
+**Stack:** Java 21, Spring Boot 3.5.16, Spring Security, Spring Data JPA, PostgreSQL, jjwt 0.12.5, springdoc 2.8.4, Lombok y Maven (`pom.xml`). Tomcat, Jackson y el driver de PostgreSQL están fijados a versiones corregidas, más nuevas que las que trae Spring Boot 3.5.16.
 
 **Arquitectura:** monolito por capas, `controller → service → repository → entity`, con DTOs, mappers y un manejador global de excepciones. La autorización se escribe a mano en cada método de servicio.
 
@@ -51,36 +52,41 @@ No se encontraron mocks, stubs ni datos quemados en `src/main/java`.
 
 | Acción | Dueño | Miembro | Ajeno |
 |---|---|---|---|
-| Ver proyecto o tarea | Sí | Sí | 403 |
-| Editar o eliminar proyecto, añadir miembros | Sí | 403 | 403 |
+| Ver proyecto, tarea o miembros | Sí | Sí | 403 |
+| Editar, eliminar o transferir el proyecto, añadir miembros | Sí | 403 | 403 |
+| Expulsar a un miembro | Sí | 403 | 403 |
+| Salir del proyecto | 400: debe transferirlo o eliminarlo | Sí | 404 |
 | Crear, editar o eliminar tareas | Sí | 403 | 403 |
 | Asignar tareas | Sí | 403 | 403 |
 | Desasignar una tarea | Sí | Solo si es el asignado | 403 |
 | Cambiar el estado de una tarea | Sí | Sí | 403 |
 
-No todas las combinaciones tienen prueba: crear y eliminar tareas, y que un miembro edite, se revisaron en el código (`validateOwnership`, `service/TaskService.java:230`) **[C]**.
+El listado de tareas de un proyecto no da error a un ajeno: le devuelve una lista vacía. No todas las combinaciones tienen una prueba permanente en el repositorio: varias se comprobaron por HTTP en la copia con H2.
 
 ### Implementado de punta a punta
 
-- Registro y login con BCrypt y JWT; contraseñas de 8 a 72 caracteres y mensaje único de login. **[P]**
-- Crear, listar, editar y eliminar proyectos. El borrado elimina sus tareas. **[P]**
-- Crear, leer, actualizar, asignar y desasignar tareas. **[P]**
-- Errores 400, 401, 403, 404 y 405 para los casos probados. **[P]**
-- Configuración de ejemplo y README, seguidos en una copia limpia con H2. **[P]**
+- Registro y login con BCrypt y JWT; contraseñas de 8 a 72 caracteres. El mensaje y el tiempo de respuesta del login no revelan si un correo existe. **[P]**
+- Límite de intentos en ventanas de 15 minutos: 5 logins fallidos por cuenta e IP, 30 por IP y 10 registros por IP. Al superarlo se responde 429 con `Retry-After`. **[P]**
+- Crear, listar, editar, transferir y eliminar proyectos. El borrado elimina sus tareas. **[P]**
+- Listar, añadir y expulsar miembros, y salir de un proyecto. Las tareas de quien sale quedan sin asignar. **[P]**
+- Crear, leer, actualizar, asignar, desasignar y eliminar tareas. **[P]**
+- Errores 400, 401, 403, 404, 405, 409 y 429 para los casos probados. **[P]**
+- CI en cada push y pull request. **[G]**
+- Configuración de ejemplo y README, seguidos en una copia limpia con H2 el 2026-12-26. **[P]**
 
 ### A medias
 
-- **Expulsar miembros:** el dueño no puede expulsar a otro; `DELETE /projects/{id}/` solo elimina a quien llama (`controller/ProjectController.java:116`). **[C]**
-- **Salir de un proyecto:** las tareas del miembro siguen asignadas a él. Las ve en el listado, pero recibe 403 al abrirlas. **[C]**
-- **Dueños sin membresía:** al menos 7 de los 8 proyectos locales no tienen miembros **[R]**. El dueño los ve, pero no puede asignarse tareas, porque asignar exige ser miembro (`service/TaskService.java:173`) **[C]**.
-- **Transferir propiedad:** acepta a alguien que no es miembro y no lo añade como tal (`service/ProjectService.java:172`). **[P]**
+- **Asignación de tareas:** las respuestas no indican a quién está asignada cada tarea (`dto/response/TaskResponse.java`). **[C]**
+- **Cuerpos que no son JSON:** `text/plain` devuelve 500 en lugar de 415. **[P]**
 - **Fechas:** `dueDate` usa un formato al crear y otro al actualizar; está documentado en el README. **[P]**
 - **Prioridad:** al actualizar solo se acepta en mayúsculas, y el error 400 muestra el nombre interno de la clase. **[P]**
+- **Salir con la ruta antigua:** `DELETE /projects/{id}/` está obsoleta, pero sigue activa (`controller/ProjectController.java:129`). Si falta la barra final y llama el dueño, se elimina el proyecto. **[C]**
+- **Swagger de `/register`:** dice que un correo en uso devuelve 400 y que la respuesta incluye un token (`controller/AuthController.java:51`, `:55`); en realidad devuelve 409 y el token es `null`. **[P]**
 - **Roles:** `ADMIN` existe en `entity/Role.java`, pero ninguna regla lo usa. **[C]**
 
 ### Faltante
 
-- CI, Dockerfile, migraciones versionadas, pruebas con base de datos, rate limiting, logs estructurados y health checks. **[C]**
+- Dockerfile y configuración de producción, migraciones versionadas, pruebas con base de datos, logs estructurados y health checks. **[C]**
 
 ---
 
@@ -90,19 +96,21 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 
 | Módulo | % | Estado | Evidencia | Qué falta para cerrarlo |
 |---|---:|---|---|---|
-| Registro y login | 90 | Parcial | `AuthServiceTest`, `AuthControllerSecurityTest` | Límite de intentos |
+| Registro y login | 95 | Parcial | `AuthServiceTest`, `AuthAttemptLimiterTest`, `AuthControllerSecurityTest` | Probar registros en PostgreSQL; compartir los contadores si hay varias instancias |
 | JWT | 70 | Parcial | `security/JwtAuthenticationFilter.java:64` oculta los errores | Registrar errores, decidir sobre refresh y revocación |
 | Proyectos | 90 | Parcial | `ProjectServiceTest`; consulta comprobada en **[R]** | Prueba permanente de la consulta del listado |
-| Miembros | 65 | Parcial | `service/ProjectService.java:123`, `:156` | Expulsar a otros, liberar tareas al salir |
-| Tareas | 85 | Parcial | `TaskServiceTest` | Unificar fechas y prioridad |
+| Miembros | 90 | Parcial | `ProjectServiceTest`; `service/ProjectService.java:128`, `:182`, `:207` | Prueba permanente de sus consultas |
+| Tareas | 85 | Parcial | `TaskServiceTest` | Mostrar el asignado, unificar fechas y prioridad |
 | Persistencia | 60 | Parcial | Entidades válidas contra PostgreSQL **[R]** | Migraciones, quitar `@Data` de entidades |
-| Manejo de errores | 85 | Parcial | `GlobalExceptionHandlerTest` | Logger, un solo formato de error |
+| Manejo de errores | 90 | Parcial | `GlobalExceptionHandlerTest` | Error 415, logger, un solo formato de error |
 | Validación de entrada | 90 | Parcial | `RequestValidationTest` | Mensajes para enums inválidos |
 | Roles | 20 | Parcial | `entity/Role.java` | Definir su uso o eliminar `ADMIN` |
-| OpenAPI | 85 | Parcial | `security/OpenApiConfig.java` | Esquema Bearer |
+| OpenAPI | 85 | Parcial | `security/OpenApiConfig.java` | Esquema Bearer, corregir `/register` |
 | Configuración y README | 90 | Parcial | Probados en copia limpia con H2 | Probar con un PostgreSQL nuevo |
-| Pruebas | 50 | Parcial | 34 sin base de datos, más `contextLoads()` | Pruebas de repositorios y de punta a punta |
-| Docker y CI/CD | 5 | Faltante | Solo ejemplos en `README.md`; sin workflows | Dockerfile, compose y pipeline |
+| Pruebas | 55 | Parcial | 62 sin base de datos, más `contextLoads()` | Pruebas de repositorios y de punta a punta |
+| CI | 80 | Parcial | `.github/workflows/ci.yml` | Exigirlo para fusionar |
+| Dependencias | 75 | Parcial | `pom.xml:8`, `:32` | Pasar a Spring Boot 4 |
+| Despliegue | 5 | Faltante | Solo ejemplos en `README.md` | Dockerfile, compose y configuración de producción |
 
 ---
 
@@ -112,41 +120,49 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 
 | Riesgo inicial | Estado | Resolución |
 |---|---|---|
-| 1. Control de acceso roto | Resuelto **[P]** | Cinco métodos comprueban ahora al solicitante |
+| 1. Control de acceso roto | Resuelto **[P]** | Los servicios comprueban al solicitante |
 | 2. Cambio `username` → `name` sin migración | No afecta a la base local **[R]** | La tabla ya usa `name`. Otra base que conserve `username` sí necesitaría renombrar la columna |
 | 3. Borrar proyectos con tareas daba 500 | Resuelto en bases nuevas **[P]** | `@OnDelete(CASCADE)` en `entity/Task.java:59`. La base local ya tenía esa regla **[R]**. Las bases creadas por Hibernate con una versión anterior deben recrear la clave foránea |
 | 4. Configuración documentada no arrancaba | Resuelto **[P]** | `application.properties.example` y `README.md` corregidos |
-| 5. Sin pruebas y errores mal clasificados | Resuelto en lo esencial **[P]** | 34 pruebas nuevas y manejadores 4xx |
+| 5. Sin pruebas y errores mal clasificados | Resuelto en lo esencial **[P]** | 62 pruebas y manejadores 4xx |
 
-También se corrigió el listado de proyectos, que omitía los que no tienen miembros: 1 entrada visible de 8 antes, 8 de 8 ahora **[R]**.
+**Resuelto después:** el listado de proyectos omitía los que no tienen miembros, no había CI, no se podía expulsar a nadie, quien salía conservaba sus tareas, y se podían probar contraseñas sin límite. Los avisos de seguridad conocidos en las dependencias bajaron de 81 a 12 (base de datos OSV, 2026-12-26).
 
 ### Top 5 actual
 
-1. **Trabajo sin guardar.**
-   - **Impacto:** todas las correcciones existen solo en una carpeta local.
-   - **Causa:** no se ha hecho commit; están mezcladas con cambios anteriores.
-   - **Acción:** revisar y hacer commit.
+1. **`master` no tiene las correcciones.**
+   - **Impacto:** es la rama por defecto; quien la clone o despliegue obtiene la versión con los fallos de permisos.
+   - **Causa:** los pull requests 19 a 22 solo se fusionaron en `develop` **[G]**.
+   - **Acción:** probar el frontend con la nueva API y llevar `develop` a `master`.
 2. **El esquema real no está en el repositorio.**
    - **Impacto:** una instalación nueva puede diferir de la base local, que tiene reglas y valores por defecto propios **[R]**.
    - **Causa:** `ddl-auto=update` y ausencia de migraciones.
    - **Acción:** adoptar Flyway y `ddl-auto=validate`. Es una dependencia nueva.
-3. **Sin límite de intentos de login ni de registro.**
-   - **Impacto:** permite probar contraseñas en masa. Aún se puede deducir si un correo existe: el registro responde 409 y el login tarda menos si no existe **[C]**.
-   - **Causa:** no hay rate limiting.
-   - **Acción:** limitar por IP en la API o en el proxy.
-4. **Las pruebas no se ejecutan solas.**
-   - **Impacto:** una regresión puede llegar a `master` sin que nadie lo note.
-   - **Causa:** no hay CI, y las consultas no tienen prueba permanente.
-   - **Acción:** añadir un workflow con JDK 21 y, después, Testcontainers.
-5. **Ciclo de vida de los miembros incompleto.**
-   - **Impacto:** no se puede expulsar a nadie, y quien sale conserva tareas asignadas.
-   - **Causa:** `removeMemberFromProject` solo borra la membresía de quien llama.
-   - **Acción:** añadir la expulsión por parte del dueño y desasignar al salir. Cambia la API.
+3. **Las consultas no tienen prueba permanente.**
+   - **Impacto:** un fallo como el del listado de proyectos podría volver sin que el CI lo detecte.
+   - **Causa:** las pruebas del repositorio simulan la base de datos.
+   - **Acción:** añadir pruebas con Testcontainers. Es una dependencia nueva.
+4. **Las ramas no están protegidas.**
+   - **Impacto:** se puede fusionar con el CI en rojo o subir directamente a `master`.
+   - **Causa:** `master` y `develop` no tienen protección, y la regla `main` está desactivada **[G]**.
+   - **Acción:** exigir el CI y un pull request en ambas ramas.
+5. **Quedan 12 avisos de seguridad en las dependencias.**
+   - **Impacto:** no se ha comprobado cuáles afectan a esta API. El de `jjwt` trata de tokens cifrados, y aquí se usan firmados.
+   - **Causa:** los más graves no tienen corrección para Spring Boot 3.5.
+   - **Acción:** pasar a Spring Boot 4 cuando haya pruebas con base de datos, y retirar entonces las versiones fijadas en `pom.xml:32`.
+
+### Límites conocidos del control de intentos
+
+- Los contadores están en memoria: se borran al reiniciar y cada instancia lleva los suyos.
+- No detiene ataques repartidos entre muchas IP, algo que un solo atacante con un rango IPv6 puede hacer.
+- Detrás de un proxy hay que activar `server.forward-headers-strategy=native`; si no, todos los usuarios comparten el límite.
+- El registro sigue revelando si un correo existe (409), aunque solo permite 10 consultas por IP cada 15 minutos.
 
 ### Quick wins
 
-- Cambiar `System.out.println` (`service/AuthService.java:74`) y `printStackTrace` (`exception/GlobalExceptionHandler.java:93`) por un logger.
-- Quitar dependencias sin uso en el código: `pom.xml:74` y `:96`.
+- Cambiar `printStackTrace` por un logger (`exception/GlobalExceptionHandler.java:102`).
+- Responder 415 cuando el cuerpo no es JSON.
+- Quitar dependencias sin uso en el código: `pom.xml:78` y `:100`.
 - Eliminar cinco métodos sin llamadas: `findByNameContainingIgnoreCase`, `findByIdAndOwnerEmail`, `findAllTasksForUser`, `findByName` y `extractUserId`.
 - Ignorar `src/graphify-out/` en Git.
 
@@ -162,11 +178,11 @@ También se corrigió el listado de proyectos, que omitía los que no tienen mie
 
 | Orden | Paso | Condición de parada |
 |---|---|---|
-| 1 | Revisar y hacer commit de los cambios locales | Requiere autorización |
-| 2 | CI con JDK 21 que ejecute las pruebas sin base de datos | No |
-| 3 | Expulsar miembros y liberar sus tareas | **Sí: cambia la API** |
+| 1 | Probar el frontend con `develop` y llevarlo a `master` | Requiere autorización |
+| 2 | Proteger `master` y `develop`, y exigir el CI | Ajuste en GitHub |
+| 3 | Mostrar a quién está asignada cada tarea | **Sí: cambia la API** |
 | 4 | Migraciones con Flyway y pruebas con Testcontainers | **Sí: esquema y dependencias nuevas** |
-| 5 | Límite de intentos de login | Puede requerir una dependencia nueva |
+| 5 | Pasar a Spring Boot 4 | **Sí: cambio mayor de dependencias** |
 
 > No se editará código hasta aprobar un paso y su plan de cambios.
 
@@ -178,7 +194,7 @@ También se corrigió el listado de proyectos, que omitía los que no tienen mie
 ./mvnw test '-Dtest=!TaskFlowApplicationTests'
 ```
 
-Resultado del 2026-12-26: 34 de 34, en Bash y en PowerShell, también sin `application.properties`. `TaskFlowApplicationTests` se ejecutó aparte con H2, porque en el repositorio se conecta a la base configurada y puede alterar su esquema.
+Resultado del 2026-12-27: 62 de 62. El CI ejecuta el mismo comando sin `application.properties`. `TaskFlowApplicationTests` se ejecuta aparte con H2, porque en el repositorio se conecta a la base configurada y puede alterar su esquema.
 
 Se necesita JDK 21. El `JAVA_HOME` de esta máquina apuntaba a JDK 17 el 2026-12-25, y con él no compila.
 
@@ -186,8 +202,6 @@ Se necesita JDK 21. El `JAVA_HOME` de esta máquina apuntaba a JDK 17 el 2026-12
 
 - **PostgreSQL real:** solo se consultó en modo lectura. No se probaron escrituras ni borrados.
 - **Instalación nueva con PostgreSQL y Docker:** no se ejecutaron. Del compose solo se validó la sintaxis.
-- **Eliminar tareas:** `DELETE /tasks/{id}` se revisó en el código, pero no se ejecutó.
-- **Vulnerabilidades de dependencias:** no se ejecutó ningún escáner.
+- **Límite de intentos detrás de un proxy real:** se probó con cabeceras `X-Forwarded-For` simuladas, no con Nginx ni con un servicio de hosting.
 - **Frontend, producción y rendimiento:** no hay evidencia en el repositorio.
-- **`origin/develop`:** el remoto tenía commits que no estaban en la copia local. No se auditaron.
 - **Entregable y fecha límite:** no están definidos.

@@ -106,6 +106,19 @@
    | `CORS_ALLOWED_ORIGINS` | No | `http://localhost:5173` |
    
    Guarda el valor de `JWT_SECRET` y reutilízalo: si cambia, los tokens emitidos dejan de ser válidos.
+   
+   Los límites de intentos se cambian en `application.properties`:
+   
+   | Propiedad | Valor por defecto | Qué limita |
+   |-----------|-------------------|------------|
+   | `taskflow.security.attempts.login-per-account` | 5 | Logins fallidos en una cuenta desde la misma IP |
+   | `taskflow.security.attempts.login-per-ip` | 30 | Logins fallidos desde una IP, sumando todas las cuentas |
+   | `taskflow.security.attempts.register-per-ip` | 10 | Registros desde una IP, incluidos los rechazados porque el correo ya existe |
+   | `taskflow.security.attempts.window-min` | 15 | Minutos que dura cada límite |
+   
+   Los contadores están en memoria: se borran al reiniciar y, con varias instancias, cada una lleva los suyos.
+   
+   > **Si la API está detrás de un proxy** (Nginx, Render, Railway...), añade `server.forward-headers-strategy=native`. Sin esa línea, todos los usuarios comparten la IP del proxy y los fallos de unos bloquean a los demás. Tomcat solo acepta la cabecera `X-Forwarded-For` si el proxy se conecta desde una IP privada; en otro caso, configura también `server.tomcat.remoteip.internal-proxies`.
 
 4. **Ejecutar la aplicación**
    
@@ -135,6 +148,8 @@
 | `POST` | `/register` | Registrar nuevo usuario |
 | `POST` | `/login` | Iniciar sesión |
 | `GET` | `/me` | Obtener usuario actual (requiere token) |
+
+> `/login` y `/register` responden `429` al superar el límite de intentos: por defecto, 5 logins fallidos por cuenta, 30 por IP y 10 registros por IP cada 15 minutos. El campo `message` indica cuántos minutos hay que esperar, y la cabecera `Retry-After`, los segundos.
 
 ### Proyectos (`/api/v1/projects`)
 
