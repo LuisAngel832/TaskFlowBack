@@ -29,4 +29,13 @@ public class TaskResponse {
 
     @Schema(description = "ID del proyecto al que pertenece", example = "1")
     private Long projectId;
+
+    @Schema(description = "ID del usuario asignado. Es null si la tarea no tiene a nadie asignado", example = "5")
+    private Long assigneeId;
+
+    @Schema(description = "Nombre del usuario asignado", example = "Juan Pérez")
+    private String assigneeName;
+
+    @Schema(description = "Correo electrónico del usuario asignado", example = "juan@example.com")
+    private String assigneeEmail;
 }

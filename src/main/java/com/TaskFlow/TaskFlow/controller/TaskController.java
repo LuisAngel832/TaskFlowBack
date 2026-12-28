@@ -89,7 +89,7 @@ public class TaskController {
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Obtener todas mis tareas de un proyecto", description = "Retorna todas las tareas asignadas al usuario autenticado dentro de un proyecto específico.")
+    @Operation(summary = "Obtener las tareas de un proyecto", description = "Retorna todas las tareas del proyecto si el usuario autenticado es su propietario o miembro; si no, una lista vacía.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Tareas obtenidas exitosamente"),
         @ApiResponse(responseCode = "401", description = "No autenticado"),

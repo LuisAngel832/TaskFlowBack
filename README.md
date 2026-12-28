@@ -222,6 +222,7 @@
 ```
 
 ### Tarea
+`assigneeId`, `assigneeName` y `assigneeEmail` son `null` si la tarea no tiene a nadie asignado.
 ```json
 {
   "id": 1,
@@ -230,7 +231,10 @@
   "status": "TO_DO",
   "priority": "HIGH",
   "dueDate": "2026-02-01T10:00",
-  "projectId": 1
+  "projectId": 1,
+  "assigneeId": 5,
+  "assigneeName": "john",
+  "assigneeEmail": "john@example.com"
 }
 ```
 
