@@ -46,6 +46,7 @@
 | **Spring Security** | 6.x | Seguridad y autenticación |
 | **Spring Data JPA** | 3.x | Persistencia de datos |
 | **PostgreSQL** | Latest | Base de datos relacional |
+| **Flyway** | 11.x | Migraciones de la base de datos |
 | **JWT (jjwt)** | 0.12.5 | Tokens de autenticación |
 | **Lombok** | Latest | Reducción de boilerplate |
 | **SpringDoc OpenAPI** | Latest | Documentación de API |
@@ -73,6 +74,8 @@
    ```sql
    CREATE DATABASE taskflow_db;
    ```
+
+   Déjala vacía: la aplicación crea las tablas la primera vez que arranca. Si ya tenías una base con tablas, sigue [estos pasos](#si-tu-base-es-anterior-a-flyway).
 
 3. **Configurar la aplicación**
    
@@ -314,19 +317,53 @@ src/main/java/com/TaskFlow/TaskFlow/
     └── TaskService.java
 ```
 
+## Cambios en la base de datos
+
+[Flyway](https://documentation.red-gate.com/flyway) crea y cambia las tablas con los archivos SQL de `src/main/resources/db/migration`. Al arrancar, la aplicación aplica en orden los que falten. Después, Hibernate comprueba que las tablas encajan con las entidades; si no encajan, la aplicación no arranca.
+
+Para cambiar una tabla:
+
+1. Añade el archivo siguiente, por ejemplo `V3__horas_estimadas.sql`.
+2. Cambia la entidad en el mismo commit.
+3. Ejecuta `./mvnw test`, que aplica todas las migraciones en una base temporal.
+
+> No edites ni borres una migración que ya se haya aplicado en alguna base. Si la editas, Flyway lo detecta y la aplicación no arranca.
+
+### Si tu base es anterior a Flyway
+
+La aplicación no arranca con una base que ya tiene tablas pero no el historial de Flyway. Sigue estos pasos una sola vez:
+
+1. Haz una copia de seguridad, con el nombre de tu base:
+   ```bash
+   pg_dump -h localhost -U postgres -F c -f taskflow.dump taskflow_db
+   ```
+
+2. En tu `application.properties`, cambia `spring.jpa.hibernate.ddl-auto` a `validate`.
+
+3. Arranca con esta variable, que da por aplicada la migración `V1` y ejecuta las siguientes.
+
+   Linux, macOS o Git Bash:
+   ```bash
+   SPRING_FLYWAY_BASELINEONMIGRATE=true ./mvnw spring-boot:run
+   ```
+
+   PowerShell:
+   ```powershell
+   $env:SPRING_FLYWAY_BASELINEONMIGRATE = 'true'
+   .\mvnw.cmd spring-boot:run
+   ```
+
+4. Cierra esa terminal. Los siguientes arranques ya no necesitan la variable.
+
 ## Testing
 
 Ejecutar las pruebas:
 
 ```bash
-# Pruebas que no necesitan base de datos ni application.properties
-./mvnw test '-Dtest=!TaskFlowApplicationTests'
-
-# Todas las pruebas
 ./mvnw test
 ```
 
-> `./mvnw test` arranca la aplicación con tu `application.properties`: se conecta a esa base y, con `ddl-auto=update`, puede modificar su esquema. Usa una base de desarrollo.
+No necesitan configuración: las que usan base de datos arrancan un PostgreSQL temporal y nunca se conectan a la de tu `application.properties`. La primera vez se descargan unos 115 MB.
 
 ## Docker (Opcional)
 

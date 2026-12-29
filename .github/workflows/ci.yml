@@ -20,6 +20,6 @@ jobs:
           java-version: '21'
           cache: maven
 
-      # TaskFlowApplicationTests necesita una base de datos configurada
-      - name: Pruebas sin base de datos
-        run: sh ./mvnw -B -ntp test '-Dtest=!TaskFlowApplicationTests'
+      # Las que usan base de datos arrancan su propio PostgreSQL
+      - name: Pruebas
+        run: sh ./mvnw -B -ntp test
