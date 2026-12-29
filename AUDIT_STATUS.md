@@ -1,15 +1,15 @@
 # AUDIT_STATUS: TaskFlow API
 
 - **Auditoría inicial:** 2026-12-25, solo lectura.
-- **Última actualización:** 2026-12-27.
-- **Versión descrita:** `develop` en `01db4d9`, más la persona asignada en las respuestas de tareas, de la rama `feature/task-assignee`. El 2026-12-27, `master` incluía todo lo anterior a ese cambio (pull request 25).
+- **Última actualización:** 2026-12-28.
+- **Versión descrita:** `develop` en `4b75493`, más las migraciones y las pruebas con base de datos, de la rama `feature/database-migrations`. El 2026-12-28, `master` incluía todo lo anterior a ese cambio (pull request 27).
 - **Rutas:** `controller/`, `service/`, `entity/`, etc. son relativas a `src/main/java/com/TaskFlow/TaskFlow/`.
 
 **Cómo se verificó**
 
 | Marca | Significado |
 |---|---|
-| **[P]** | Probado con JDK 21: prueba automatizada, o petición HTTP en una copia aislada con H2 en memoria |
+| **[P]** | Probado con JDK 21: prueba automatizada, o petición HTTP en una copia aislada con H2 en memoria o con un PostgreSQL desechable |
 | **[R]** | Comprobado en el PostgreSQL local con una conexión de solo lectura |
 | **[G]** | Comprobado en GitHub |
 | **[C]** | Leído en el código o la configuración, sin ejecutarlo |
@@ -18,11 +18,11 @@
 
 ## 1. Resumen ejecutivo
 
-### Amarillo: ~85 % de completitud (estimación, no métrica; en la auditoría inicial, Rojo, ~60 %)
+### Amarillo: ~90 % de completitud (estimación, no métrica; en la auditoría inicial, Rojo, ~60 %)
 
 1. Los cinco riesgos críticos iniciales están resueltos o descartados. Los permisos, la gestión de miembros y los intentos de login y registro se controlan en el servidor.
-2. Hay 65 pruebas automáticas, que el CI ejecuta en cada push y pull request. Ninguna usa base de datos.
-3. Para desplegar con garantías faltan migraciones versionadas, pruebas con base de datos y configuración de producción.
+2. Hay 71 pruebas automáticas, 6 de ellas con un PostgreSQL real. El CI las ejecuta en cada push y pull request, y debe pasar para fusionar en `master` y `develop`.
+3. Las migraciones están versionadas, pero la base local aún no las usa. Para desplegar con garantías falta la configuración de producción.
 
 ---
 
@@ -38,7 +38,7 @@
 | Auditoría de creación y modificación | Notificaciones, comentarios y adjuntos |
 | Documentación OpenAPI | Infraestructura de producción |
 
-**Stack:** Java 21, Spring Boot 3.5.16, Spring Security, Spring Data JPA, PostgreSQL, jjwt 0.12.5, springdoc 2.8.4, Lombok y Maven (`pom.xml`). Tomcat, Jackson y el driver de PostgreSQL están fijados a versiones corregidas, más nuevas que las que trae Spring Boot 3.5.16.
+**Stack:** Java 21, Spring Boot 3.5.16, Spring Security, Spring Data JPA, PostgreSQL, Flyway 11.7.2, jjwt 0.12.5, springdoc 2.8.4, Lombok y Maven (`pom.xml`). Tomcat, Jackson y el driver de PostgreSQL están fijados a versiones corregidas, más nuevas que las que trae Spring Boot 3.5.16.
 
 **Arquitectura:** monolito por capas, `controller → service → repository → entity`, con DTOs, mappers y un manejador global de excepciones. La autorización se escribe a mano en cada método de servicio.
 
@@ -71,7 +71,8 @@ El listado de tareas de un proyecto no da error a un ajeno: le devuelve una list
 - Listar, añadir y expulsar miembros, y salir de un proyecto. Las tareas de quien sale quedan sin asignar. **[P]**
 - Crear, leer, actualizar, asignar, desasignar y eliminar tareas. Las respuestas incluyen el ID, el nombre y el correo de la persona asignada. **[P]**
 - Errores 400, 401, 403, 404, 405, 409 y 429 para los casos probados. **[P]**
-- CI en cada push y pull request. **[G]**
+- Migraciones versionadas con Flyway, probadas en una base vacía, en una copia de la estructura local y en una creada por Hibernate. **[P]**
+- CI en cada push y pull request, obligatorio para fusionar en `master` y `develop`. **[G]**
 - Configuración de ejemplo y README, seguidos en una copia limpia con H2 el 2026-12-26. **[P]**
 
 ### A medias
@@ -86,7 +87,7 @@ El listado de tareas de un proyecto no da error a un ajeno: le devuelve una list
 
 ### Faltante
 
-- Dockerfile y configuración de producción, migraciones versionadas, pruebas con base de datos, logs estructurados y health checks. **[C]**
+- Dockerfile y configuración de producción, logs estructurados y health checks. **[C]**
 
 ---
 
@@ -96,19 +97,19 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 
 | Módulo | % | Estado | Evidencia | Qué falta para cerrarlo |
 |---|---:|---|---|---|
-| Registro y login | 95 | Parcial | `AuthServiceTest`, `AuthAttemptLimiterTest`, `AuthControllerSecurityTest` | Probar registros en PostgreSQL; compartir los contadores si hay varias instancias |
+| Registro y login | 95 | Parcial | `AuthServiceTest`, `AuthAttemptLimiterTest`, `AuthControllerSecurityTest` | Compartir los contadores si hay varias instancias |
 | JWT | 70 | Parcial | `security/JwtAuthenticationFilter.java:64` oculta los errores | Registrar errores, decidir sobre refresh y revocación |
-| Proyectos | 90 | Parcial | `ProjectServiceTest`; consulta comprobada en **[R]** | Prueba permanente de la consulta del listado |
-| Miembros | 90 | Parcial | `ProjectServiceTest`; `service/ProjectService.java:128`, `:182`, `:207` | Prueba permanente de sus consultas |
-| Tareas | 90 | Parcial | `TaskServiceTest` | Unificar fechas y prioridad, reasignar en un paso, prueba permanente de la consulta del listado |
-| Persistencia | 60 | Parcial | Entidades válidas contra PostgreSQL **[R]** | Migraciones, quitar `@Data` de entidades |
+| Proyectos | 95 | Parcial | `ProjectServiceTest`, `DatabaseTest` | Retirar la ruta obsoleta `DELETE /projects/{id}/` |
+| Miembros | 90 | Parcial | `ProjectServiceTest`; `service/ProjectService.java:128`, `:182`, `:207` | Prueba con base de datos de la lista de miembros |
+| Tareas | 90 | Parcial | `TaskServiceTest`, `DatabaseTest` | Unificar fechas y prioridad, reasignar en un paso |
+| Persistencia | 85 | Parcial | `src/main/resources/db/migration`, `DatabaseTest`, `TaskFlowApplicationTests` | Pasar la base local a Flyway, quitar `@Data` de entidades |
 | Manejo de errores | 90 | Parcial | `GlobalExceptionHandlerTest` | Error 415, logger, un solo formato de error |
 | Validación de entrada | 90 | Parcial | `RequestValidationTest` | Mensajes para enums inválidos |
 | Roles | 20 | Parcial | `entity/Role.java` | Definir su uso o eliminar `ADMIN` |
 | OpenAPI | 85 | Parcial | `security/OpenApiConfig.java` | Esquema Bearer, corregir `/register` |
 | Configuración y README | 90 | Parcial | Probados en copia limpia con H2 | Probar con un PostgreSQL nuevo |
-| Pruebas | 55 | Parcial | 65 sin base de datos, más `contextLoads()` | Pruebas de repositorios y de punta a punta |
-| CI | 80 | Parcial | `.github/workflows/ci.yml` | Exigirlo para fusionar |
+| Pruebas | 75 | Parcial | 65 sin base de datos y 6 con PostgreSQL | Pruebas de punta a punta por HTTP |
+| CI | 95 | Parcial | `.github/workflows/ci.yml` | Reintentar cuando falla una descarga de Maven |
 | Dependencias | 75 | Parcial | `pom.xml:8`, `:32` | Pasar a Spring Boot 4 |
 | Despliegue | 5 | Faltante | Solo ejemplos en `README.md` | Dockerfile, compose y configuración de producción |
 
@@ -124,28 +125,28 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 | 2. Cambio `username` → `name` sin migración | No afecta a la base local **[R]** | La tabla ya usa `name`. Otra base que conserve `username` sí necesitaría renombrar la columna |
 | 3. Borrar proyectos con tareas daba 500 | Resuelto en bases nuevas **[P]** | `@OnDelete(CASCADE)` en `entity/Task.java:59`. La base local ya tenía esa regla **[R]**. Las bases creadas por Hibernate con una versión anterior deben recrear la clave foránea |
 | 4. Configuración documentada no arrancaba | Resuelto **[P]** | `application.properties.example` y `README.md` corregidos |
-| 5. Sin pruebas y errores mal clasificados | Resuelto en lo esencial **[P]** | 65 pruebas y manejadores 4xx |
+| 5. Sin pruebas y errores mal clasificados | Resuelto en lo esencial **[P]** | 71 pruebas y manejadores 4xx |
 
-**Resuelto después:** el listado de proyectos omitía los que no tienen miembros, no había CI, no se podía expulsar a nadie, quien salía conservaba sus tareas, se podían probar contraseñas sin límite, y las respuestas no indicaban a quién estaba asignada cada tarea. Los avisos de seguridad conocidos en las dependencias bajaron de 81 a 12 (base de datos OSV, 2026-12-26).
+**Resuelto después:** el listado de proyectos omitía los que no tienen miembros, no había CI, no se podía expulsar a nadie, quien salía conservaba sus tareas, se podían probar contraseñas sin límite, las respuestas no indicaban a quién estaba asignada cada tarea, el esquema no estaba en el repositorio, las consultas de los listados no tenían prueba permanente y se podía fusionar con el CI en rojo. Los avisos de seguridad conocidos en las dependencias bajaron de 81 a 12 (base de datos OSV, 2026-12-26).
 
 ### Top 5 actual
 
-1. **El esquema real no está en el repositorio.**
-   - **Impacto:** una instalación nueva puede diferir de la base local, que tiene reglas y valores por defecto propios **[R]**.
-   - **Causa:** `ddl-auto=update` y ausencia de migraciones.
-   - **Acción:** adoptar Flyway y `ddl-auto=validate`. Es una dependencia nueva.
-2. **Las consultas no tienen prueba permanente.**
-   - **Impacto:** un fallo como el del listado de proyectos podría volver sin que el CI lo detecte.
-   - **Causa:** las pruebas del repositorio simulan la base de datos.
-   - **Acción:** añadir pruebas con Testcontainers. Es una dependencia nueva.
-3. **Las ramas no están protegidas.**
-   - **Impacto:** se puede fusionar con el CI en rojo o subir directamente a `master`.
-   - **Causa:** `master` y `develop` no tienen protección, y la regla `main` está desactivada **[G]**.
-   - **Acción:** exigir el CI y un pull request en ambas ramas.
+1. **La base local aún no usa Flyway.**
+   - **Impacto:** la aplicación no arranca con ella: se detiene sin cambiar nada **[R]**.
+   - **Causa:** sus tablas son anteriores a Flyway y no tienen historial.
+   - **Acción:** copia de seguridad y un primer arranque con una opción de un solo uso. Los pasos están en `README.md`.
+2. **No hay configuración de producción.**
+   - **Impacto:** cada despliegue depende de pasos manuales.
+   - **Causa:** el Dockerfile y el compose son solo ejemplos en `README.md`.
+   - **Acción:** decidir dónde se despliega y añadirlos al repositorio.
+3. **La base local usa PostgreSQL 13.22 [R].**
+   - **Impacto:** no recibe correcciones de seguridad.
+   - **Causa:** el soporte de la versión 13 terminó el 2025-11-13.
+   - **Acción:** pasar los datos a PostgreSQL 16, que ya está instalado en el equipo.
 4. **Quedan 12 avisos de seguridad en las dependencias.**
    - **Impacto:** no se ha comprobado cuáles afectan a esta API. El de `jjwt` trata de tokens cifrados, y aquí se usan firmados.
    - **Causa:** los más graves no tienen corrección para Spring Boot 3.5.
-   - **Acción:** pasar a Spring Boot 4 cuando haya pruebas con base de datos, y retirar entonces las versiones fijadas en `pom.xml:32`.
+   - **Acción:** pasar a Spring Boot 4, ahora que hay pruebas con base de datos, y retirar entonces las versiones fijadas en `pom.xml:32`.
 5. **Un token robado no se puede anular.**
    - **Impacto:** sirve hasta que caduca, 240 minutos con la configuración de ejemplo.
    - **Causa:** no hay cierre de sesión ni revocación, y el filtro descarta los errores sin registrarlos (`security/JwtAuthenticationFilter.java:64`) **[C]**.
@@ -162,7 +163,7 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 
 - Cambiar `printStackTrace` por un logger (`exception/GlobalExceptionHandler.java:102`).
 - Responder 415 cuando el cuerpo no es JSON.
-- Quitar dependencias sin uso en el código: `pom.xml:78` y `:100`.
+- Quitar dependencias sin uso en el código: `pom.xml:105` y `:127`.
 - Eliminar cinco métodos sin llamadas: `findByNameContainingIgnoreCase`, `findByIdAndOwnerEmail`, `findAllTasksForUser`, `findByName` y `extractUserId`.
 - Ignorar `src/graphify-out/` en Git.
 
@@ -178,9 +179,9 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 
 | Orden | Paso | Condición de parada |
 |---|---|---|
-| 1 | Proteger `master` y `develop`, y exigir el CI | Ajuste en GitHub |
-| 2 | Migraciones con Flyway y pruebas con Testcontainers | **Sí: esquema y dependencias nuevas** |
-| 3 | Pasar a Spring Boot 4 | **Sí: cambio mayor de dependencias** |
+| 1 | Pasar la base local a Flyway | **Sí: cambia el esquema de la base** |
+| 2 | Pasar a Spring Boot 4 | **Sí: cambio mayor de dependencias** |
+| 3 | Dockerfile y configuración de producción | Decidir antes dónde se despliega |
 
 > No se editará código hasta aprobar un paso y su plan de cambios.
 
@@ -189,17 +190,17 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 ## Cómo ejecutar las pruebas
 
 ```bash
-./mvnw test '-Dtest=!TaskFlowApplicationTests'
+./mvnw test
 ```
 
-Resultado del 2026-12-27: 65 de 65. El CI ejecuta el mismo comando sin `application.properties`. `TaskFlowApplicationTests` se ejecuta aparte con H2, porque en el repositorio se conecta a la base configurada y puede alterar su esquema.
+Resultado del 2026-12-28: 71 de 71. No hace falta `application.properties`: las 6 que usan base de datos arrancan un PostgreSQL 16 temporal y nunca se conectan a la configurada.
 
 Se necesita JDK 21. El `JAVA_HOME` de esta máquina apuntaba a JDK 17 el 2026-12-25, y con él no compila.
 
 ## Supuestos / No pude verificar
 
-- **PostgreSQL real:** solo se consultó en modo lectura. No se probaron escrituras ni borrados. No tiene tareas asignadas, así que los datos de la persona asignada solo se comprobaron con H2.
-- **Instalación nueva con PostgreSQL y Docker:** no se ejecutaron. Del compose solo se validó la sintaxis.
+- **Base local:** solo se consultó en modo lectura. Las escrituras y las migraciones se probaron en copias de su estructura, con PostgreSQL 13.22 y filas de ejemplo.
+- **Docker:** no se ejecutó. Del compose solo se validó la sintaxis.
 - **Límite de intentos detrás de un proxy real:** se probó con cabeceras `X-Forwarded-For` simuladas, no con Nginx ni con un servicio de hosting.
 - **Frontend, producción y rendimiento:** no hay evidencia en el repositorio.
 - **Entregable y fecha límite:** no están definidos.

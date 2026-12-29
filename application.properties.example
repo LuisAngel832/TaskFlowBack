@@ -6,8 +6,9 @@ spring.datasource.url=${DB_URL:jdbc:postgresql://localhost:5432/taskflow_db}
 spring.datasource.username=${DB_USERNAME:postgres}
 spring.datasource.password=${DB_PASSWORD}
 
-# JPA
-spring.jpa.hibernate.ddl-auto=update
+# JPA: Hibernate solo comprueba que las tablas encajan con el código.
+# Las crea y las cambia Flyway, con los archivos de src/main/resources/db/migration
+spring.jpa.hibernate.ddl-auto=validate
 spring.jpa.show-sql=true
 
 # JWT: el secreto debe estar en Base64 y tener al menos 32 bytes
