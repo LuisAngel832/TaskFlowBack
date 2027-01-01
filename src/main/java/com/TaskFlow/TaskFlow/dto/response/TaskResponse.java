@@ -24,7 +24,7 @@ public class TaskResponse {
     @Schema(description = "Prioridad de la tarea", example = "HIGH")
     private String priority;
 
-    @Schema(description = "Fecha de vencimiento", example = "2026-02-15T10:30:00")
+    @Schema(description = "Fecha de vencimiento. Es null si la tarea no tiene fecha", example = "2026-02-15T10:30:00")
     private String dueDate;
 
     @Schema(description = "ID del proyecto al que pertenece", example = "1")

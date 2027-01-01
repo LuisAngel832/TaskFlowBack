@@ -3,7 +3,9 @@ package com.TaskFlow.TaskFlow.service;
 import com.TaskFlow.TaskFlow.dto.request.ChangeStatusRequest;
 import com.TaskFlow.TaskFlow.dto.request.CreateTaskRequest;
 import com.TaskFlow.TaskFlow.dto.request.UpdateTaskRequest;
+import com.TaskFlow.TaskFlow.dto.response.ProjectProgressResponse;
 import com.TaskFlow.TaskFlow.dto.response.TaskResponse;
+import com.TaskFlow.TaskFlow.dto.response.TaskSummaryResponse;
 import com.TaskFlow.TaskFlow.entity.Project;
 import com.TaskFlow.TaskFlow.entity.ProjectMember;
 import com.TaskFlow.TaskFlow.entity.Task;
@@ -28,6 +30,8 @@ import com.TaskFlow.TaskFlow.entity.User;
 
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -57,7 +61,9 @@ public class TaskService {
                 .orElseThrow(() -> new ResourceNotFoundException("Proyecto no encontrado"));
 
         validateOwnership(project, userId);
-        validateDueDate(request.getDueDate());
+        if (request.getDueDate() != null) {
+            validateDueDate(request.getDueDate());
+        }
 
         Task task = taskMapper.toEntity(request, project);
 
@@ -169,6 +175,18 @@ public class TaskService {
         return taskMapper.toResponse(task);
     }
 
+    /** Busca en un proyecto; un filtro null no se aplica. */
+    public Slice<TaskSummaryResponse> searchTasks(Long projectId, EnumTaskStatus status, Long assigneeId, String text,
+            Pageable pageable, Long requesterId) {
+        validateAccess(projectId, requesterId);
+        return taskRepository.search(projectId, status, assigneeId, text == null ? "" : text, pageable);
+    }
+
+    public ProjectProgressResponse getProgress(Long projectId, Long requesterId) {
+        validateAccess(projectId, requesterId);
+        return taskRepository.summarize(projectId, LocalDateTime.now());
+    }
+
     @Transactional
     public TaskResponse assignedTask(Long userId, Long taskId, Long requesterId) throws AccessDeniedException {
 
@@ -226,6 +244,15 @@ public class TaskService {
         task.setAssignedTo(null);
 
         return taskMapper.toResponse(taskRepository.save(task));
+    }
+
+    private void validateAccess(Long projectId, Long requesterId) {
+        Project project = projectRepository.findById(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Proyecto no encontrado"));
+        if (!project.getOwner().getId().equals(requesterId)
+                && !projectMemberRepository.existsByProjectIdAndUserId(projectId, requesterId)) {
+            throw new AccessDeniedException("No tienes permiso para ver este proyecto");
+        }
     }
 
     private void validateOwnership(Project project, Long userId) throws AccessDeniedException {

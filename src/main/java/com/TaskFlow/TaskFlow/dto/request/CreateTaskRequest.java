@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -33,12 +34,11 @@ public class CreateTaskRequest {
     @Schema(description = "Descripción detallada de la tarea", example = "Implementar autenticación con JWT")
     private String description;
 
-    @NotBlank(message = "Tienes que especificar la prioridad de la tarea")
-    @Schema(description = "Prioridad de la tarea", example = "HIGH", allowableValues = {"LOW", "MEDIUM", "HIGH"})
+    @Pattern(regexp = "(?i)LOW|MEDIUM|HIGH", message = "La prioridad debe ser LOW, MEDIUM o HIGH")
+    @Schema(description = "Prioridad de la tarea; MEDIUM si no se indica", example = "HIGH", allowableValues = {"LOW", "MEDIUM", "HIGH"})
     private String priority;
 
-    @NotNull(message = "La fecha de vencimiento no puede estar vacía")
     @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss")
-    @Schema(description = "Fecha de vencimiento de la tarea", example = "2026-02-15T10:30:00")
+    @Schema(description = "Fecha de vencimiento de la tarea (opcional)", example = "2026-02-15T10:30:00")
     private LocalDateTime dueDate;
 }

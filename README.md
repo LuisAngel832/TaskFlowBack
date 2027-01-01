@@ -16,6 +16,7 @@
   <a href="#tecnologías">Tecnologías</a> •
   <a href="#inicio-rápido">Inicio Rápido</a> •
   <a href="#endpoints">Endpoints</a> •
+  <a href="#conectar-una-ia">Conectar una IA</a> •
   <a href="#respuestas-de-la-api">Respuestas</a> •
   <a href="#contribuir">Contribuir</a>
 </p>
@@ -32,6 +33,7 @@
 - **Permisos por proyecto** para propietario y miembros
 - **Gestión de proyectos** con transferencia de propiedad
 - **Gestión de tareas** con estados y prioridades
+- **Conexión con una IA** (MCP) que crea, edita y sigue tareas
 - **Colaboración en equipo** - agregar, listar y expulsar miembros
 - **Auditoría automática** de creación y modificación
 - **Documentación OpenAPI/Swagger** integrada
@@ -48,6 +50,7 @@
 | **PostgreSQL** | Latest | Base de datos relacional |
 | **Flyway** | 11.x | Migraciones de la base de datos |
 | **JWT (jjwt)** | 0.12.5 | Tokens de autenticación |
+| **MCP Java SDK** | 2.2.1 | Conexión con una IA |
 | **Lombok** | Latest | Reducción de boilerplate |
 | **SpringDoc OpenAPI** | Latest | Documentación de API |
 | **Maven** | 3.x | Gestión de dependencias |
@@ -188,7 +191,19 @@
 | `PUT` | `/{taskId}/assign/{userId}` | Asignar tarea a un miembro o al propietario (solo propietario) |
 | `PUT` | `/{taskId}/unassign/{userId}` | Desasignar tarea (propietario o usuario asignado) |
 
-> El formato de `dueDate` es `2026-02-01T10:00:00` al crear una tarea y `2026-02-01 10:00:00` al actualizarla.
+> Para crear una tarea bastan `projectId` y `title`: sin `priority` queda en `MEDIUM`, y `dueDate` es opcional. Una fecha se puede cambiar, pero no quitar.
+
+> El formato de `dueDate` es `2026-02-01T10:00:00`. Al actualizar también se acepta `2026-02-01 10:00:00`.
+
+### Tokens personales (`/api/v1/tokens`)
+
+| Método | Endpoint | Descripción |
+|--------|----------|-------------|
+| `POST` | `/` | Crear un token con `name` y, si quieres, `expiresInDays` (90 por defecto, 365 como máximo) |
+| `GET` | `/` | Listar mis tokens, sin su valor |
+| `DELETE` | `/{tokenId}` | Revocar un token, que deja de valer de inmediato |
+
+> Un token personal solo vale en `/mcp`. Sirve para [conectar una IA](#conectar-una-ia), no para usar el resto de la API.
 
 ## Respuestas de la API
 
@@ -225,7 +240,7 @@
 ```
 
 ### Tarea
-`assigneeId`, `assigneeName` y `assigneeEmail` son `null` si la tarea no tiene a nadie asignado.
+`assigneeId`, `assigneeName` y `assigneeEmail` son `null` si la tarea no tiene a nadie asignado, y `dueDate`, si no tiene fecha.
 ```json
 {
   "id": 1,
@@ -238,6 +253,19 @@
   "assigneeId": 5,
   "assigneeName": "john",
   "assigneeEmail": "john@example.com"
+}
+```
+
+### Token personal
+`token` solo aparece al crearlo; después no se puede volver a ver. `lastUsedAt` es `null` si no se ha usado.
+```json
+{
+  "id": 1,
+  "name": "Claude en mi portátil",
+  "token": "tfk_...",
+  "createdAt": "2026-02-01T10:00:00",
+  "expiresAt": "2026-05-02T10:00:00",
+  "lastUsedAt": null
 }
 ```
 
@@ -285,13 +313,54 @@ curl -X POST http://localhost:8080/api/v1/projects \
   -d '{"projectName":"Mi Proyecto","description":"Mi primer proyecto"}'
 ```
 
+## Conectar una IA
+
+Una IA compatible con [MCP](https://modelcontextprotocol.io) puede trabajar con tus tareas en `http://localhost:8080/mcp`, con tus mismos permisos.
+
+1. **Crea un token personal** con el token que devuelve el login. Copia el campo `token` de la respuesta, porque no se vuelve a mostrar:
+   ```bash
+   curl -X POST http://localhost:8080/api/v1/tokens \
+     -H "Content-Type: application/json" \
+     -H "Authorization: Bearer <tu_token_jwt>" \
+     -d '{"name":"Claude"}'
+   ```
+   También puedes hacerlo en Swagger: pulsa **Authorize**, pega el token del login y usa `POST /api/v1/tokens`.
+
+2. **Añade TaskFlow a tu IA.** En Claude Code:
+   ```bash
+   claude mcp add --transport http taskflow http://localhost:8080/mcp --header "Authorization: Bearer <tu_token_personal>"
+   ```
+   Vale solo en la carpeta en la que ejecutas el comando; con `--scope user`, en todas. En otras IA, los datos son los mismos: servidor HTTP, esa dirección y la cabecera `Authorization`.
+
+3. **Pídele algo,** por ejemplo: "Crea en TaskFlow una tarea para revisar el README" o "¿Cómo va el proyecto?".
+
+| Acción | Qué hace | Quién puede |
+|--------|----------|-------------|
+| `list_projects` | Ver los proyectos | El usuario del token |
+| `list_tasks` | Ver las tareas en forma breve, con filtros y páginas | Propietario o miembros |
+| `get_task` | Ver una tarea completa | Propietario o miembros |
+| `project_progress` | Contar las tareas por estado, las vencidas y las que no tienen a nadie | Propietario o miembros |
+| `create_task` | Crear una tarea y, si se quiere, asignarla | Solo propietario |
+| `update_task` | Editar el título, la descripción, la prioridad o la fecha | Solo propietario |
+| `change_task_status` | Cambiar el estado | Propietario o miembros |
+
+La IA no puede eliminar tareas ni proyectos, ni cambiar a quién está asignada una tarea ya creada. Para que asigne una tarea nueva, dale el correo de la persona: no puede consultar los miembros.
+
+Al editar una tarea sustituye el texto anterior, que no se guarda. Las tareas que crea quedan registradas a tu nombre.
+
+> Quien tenga tu token personal actúa como tú en `/mcp` hasta que caduque o lo revoques. No lo subas al repositorio.
+
+> La IA tiene que ejecutarse donde pueda llegar a esa dirección: con `localhost`, en tu mismo equipo. Las que se conectan desde internet, como claude.ai o ChatGPT, todavía no pueden usarla.
+
 ## Arquitectura del Proyecto
 
 ```
 src/main/java/com/TaskFlow/TaskFlow/
 ├── TaskFlowApplication.java      # Clase principal
-├── controller/                   # Controladores REST
+├── controller/                   # Controladores REST y entrada para la IA
+│   ├── ApiTokenController.java
 │   ├── AuthController.java
+│   ├── McpController.java
 │   ├── ProjectController.java
 │   └── TaskController.java
 ├── dto/                          # Data Transfer Objects
@@ -306,12 +375,14 @@ src/main/java/com/TaskFlow/TaskFlow/
 │   ├── GlobalExceptionHandler.java
 │   └── ...
 ├── mapper/                       # Mappers Entity <-> DTO
+├── mcp/                          # Acciones que puede usar una IA
 ├── repository/                   # Repositorios JPA
 ├── security/                     # Configuración de seguridad
 │   ├── SecurityConfig.java
 │   ├── JwtService.java
 │   └── ...
 └── service/                      # Lógica de negocio
+    ├── ApiTokenService.java
     ├── AuthService.java
     ├── ProjectService.java
     └── TaskService.java
@@ -323,7 +394,7 @@ src/main/java/com/TaskFlow/TaskFlow/
 
 Para cambiar una tabla:
 
-1. Añade el archivo siguiente, por ejemplo `V3__horas_estimadas.sql`.
+1. Añade el archivo siguiente, por ejemplo `V5__horas_estimadas.sql`.
 2. Cambia la entidad en el mismo commit.
 3. Ejecuta `./mvnw test`, que aplica todas las migraciones en una base temporal.
 
@@ -363,7 +434,7 @@ Ejecutar las pruebas:
 ./mvnw test
 ```
 
-No necesitan configuración: las que usan base de datos arrancan un PostgreSQL temporal y nunca se conectan a la de tu `application.properties`. La primera vez se descargan unos 115 MB.
+No necesitan configuración: las que usan base de datos arrancan un PostgreSQL temporal y nunca se conectan a la de tu `application.properties`. La primera vez se descargan unos 120 MB.
 
 ## Docker (Opcional)
 

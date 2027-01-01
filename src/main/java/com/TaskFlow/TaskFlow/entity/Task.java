@@ -48,10 +48,9 @@ public class Task extends Auditable {
     @Column(nullable = false)
     @NotNull(message = "La prioridad de la tarea no puede estar vacía")
     @Enumerated(EnumType.STRING)
-    private EnumPriorityTask priority;
+    private EnumPriorityTask priority = EnumPriorityTask.MEDIUM;
 
-    @Column(name = "due_date", nullable = false)
-    @NotNull(message = "La fecha de vencimiento no puede estar vacía")
+    @Column(name = "due_date")
     private LocalDateTime dueDate;
 
     @ManyToOne(fetch =  FetchType.LAZY)

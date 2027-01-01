@@ -8,10 +8,15 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 
 class RequestValidationTest {
+
+    private static final LocalDateTime DUE_DATE = LocalDateTime.of(2099, 1, 1, 10, 0);
 
     private static ValidatorFactory factory;
 
@@ -55,6 +60,26 @@ class RequestValidationTest {
     }
 
     @Test
+    void taskCanBeCreatedWithTitleOnly() {
+        assertEquals(0, violations(new CreateTaskRequest(1L, null, "Tarea", null, null, null)));
+    }
+
+    @Test
+    void taskPriorityIsOptionalButMustBeKnown() {
+        assertEquals(0, violations(createTaskWithPriority("high")));
+        assertEquals(1, violations(createTaskWithPriority("URGENTE")));
+        assertEquals(1, violations(createTaskWithPriority("")));
+    }
+
+    @Test
+    void taskUpdateDateAcceptsASpaceOrTheFormatUsedToCreate() throws Exception {
+        ObjectMapper mapper = JsonMapper.builder().findAndAddModules().build();
+
+        assertEquals(DUE_DATE, mapper.readValue("{\"dueDate\":\"2099-01-01 10:00:00\"}", UpdateTaskRequest.class).getDueDate());
+        assertEquals(DUE_DATE, mapper.readValue("{\"dueDate\":\"2099-01-01T10:00:00\"}", UpdateTaskRequest.class).getDueDate());
+    }
+
+    @Test
     void projectNamesAllowUpTo100Characters() {
         assertEquals(0, violations(new CreateProjectRequest("p".repeat(100), "Descripción")));
         assertEquals(1, violations(new CreateProjectRequest("p".repeat(101), "Descripción")));
@@ -71,7 +96,11 @@ class RequestValidationTest {
     }
 
     private static CreateTaskRequest createTaskWithTitle(String title) {
-        return new CreateTaskRequest(1L, null, title, null, "HIGH", LocalDateTime.of(2099, 1, 1, 10, 0));
+        return new CreateTaskRequest(1L, null, title, null, "HIGH", DUE_DATE);
+    }
+
+    private static CreateTaskRequest createTaskWithPriority(String priority) {
+        return new CreateTaskRequest(1L, null, "Tarea", null, priority, null);
     }
 
     private static UpdateTaskRequest updateWithTitle(String title) {

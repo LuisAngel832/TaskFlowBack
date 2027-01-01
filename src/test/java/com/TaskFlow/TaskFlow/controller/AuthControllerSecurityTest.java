@@ -25,6 +25,7 @@ import com.TaskFlow.TaskFlow.security.JwtAccessDeniedHandler;
 import com.TaskFlow.TaskFlow.security.JwtAuthenticationEntryPoint;
 import com.TaskFlow.TaskFlow.security.JwtService;
 import com.TaskFlow.TaskFlow.security.SecurityConfig;
+import com.TaskFlow.TaskFlow.service.ApiTokenService;
 import com.TaskFlow.TaskFlow.service.AuthService;
 
 @WebMvcTest(AuthController.class)
@@ -44,6 +45,8 @@ class AuthControllerSecurityTest {
 
     @MockitoBean
     private AuthService authService;
+    @MockitoBean
+    private ApiTokenService apiTokenService;
     @MockitoBean
     private UserRepository userRepository;
     // @EnableJpaAuditing está en la clase principal y lo necesita aunque aquí no haya JPA
