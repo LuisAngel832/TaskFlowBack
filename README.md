@@ -33,7 +33,7 @@
 - **Permisos por proyecto** para propietario y miembros
 - **Gestión de proyectos** con transferencia de propiedad
 - **Gestión de tareas** con estados y prioridades
-- **Conexión con una IA** (MCP) que crea, edita y sigue tareas
+- **Conexión con una IA** (MCP) que crea, edita, asigna y sigue tareas
 - **Colaboración en equipo** - agregar, listar y expulsar miembros
 - **Auditoría automática** de creación y modificación
 - **Documentación OpenAPI/Swagger** integrada
@@ -188,7 +188,7 @@
 | `PUT` | `/{taskId}` | Actualizar tarea (solo propietario) |
 | `DELETE` | `/{taskId}` | Eliminar tarea (solo propietario) |
 | `PATCH` | `/status/{taskId}` | Cambiar estado (propietario o miembros) |
-| `PUT` | `/{taskId}/assign/{userId}` | Asignar tarea a un miembro o al propietario (solo propietario) |
+| `PUT` | `/{taskId}/assign/{userId}` | Asignar tarea a un miembro o al propietario; si ya tenía a otra persona, la sustituye (solo propietario) |
 | `PUT` | `/{taskId}/unassign/{userId}` | Desasignar tarea (propietario o usuario asignado) |
 
 > Para crear una tarea bastan `projectId` y `title`: sin `priority` queda en `MEDIUM`, y `dueDate` es opcional. Una fecha se puede cambiar, pero no quitar.
@@ -337,16 +337,20 @@ Una IA compatible con [MCP](https://modelcontextprotocol.io) puede trabajar con 
 | Acción | Qué hace | Quién puede |
 |--------|----------|-------------|
 | `list_projects` | Ver los proyectos | El usuario del token |
+| `list_members` | Ver a las personas de un proyecto, con su correo | Propietario o miembros |
 | `list_tasks` | Ver las tareas en forma breve, con filtros y páginas | Propietario o miembros |
 | `get_task` | Ver una tarea completa | Propietario o miembros |
 | `project_progress` | Contar las tareas por estado, las vencidas y las que no tienen a nadie | Propietario o miembros |
 | `create_task` | Crear una tarea y, si se quiere, asignarla | Solo propietario |
 | `update_task` | Editar el título, la descripción, la prioridad o la fecha | Solo propietario |
 | `change_task_status` | Cambiar el estado | Propietario o miembros |
+| `assign_task` | Asignar una tarea o pasarla a otra persona | Solo propietario |
 
-La IA no puede eliminar tareas ni proyectos, ni cambiar a quién está asignada una tarea ya creada. Para que asigne una tarea nueva, dale el correo de la persona: no puede consultar los miembros.
+La IA no puede eliminar tareas ni proyectos, añadir o expulsar miembros, ni dejar una tarea sin asignar.
 
-Al editar una tarea sustituye el texto anterior, que no se guarda. Las tareas que crea quedan registradas a tu nombre.
+Al editar una tarea o pasarla a otra persona, el dato anterior no se guarda. Las tareas que crea quedan registradas a tu nombre.
+
+Lo que consulta, incluidos el nombre y el correo de los miembros, llega al proveedor de la IA que uses.
 
 > Quien tenga tu token personal actúa como tú en `/mcp` hasta que caduque o lo revoques. No lo subas al repositorio.
 

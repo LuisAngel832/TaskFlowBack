@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -150,6 +151,29 @@ class McpServerTest {
     }
 
     @Test
+    void anAiPassesATaskToAnotherPerson() throws Exception {
+        Task task = saveTask("Tarea", EnumTaskStatus.TO_DO, null, owner);
+        Map<String, Object> toMember = Map.of("taskId", task.getId(), "userId", member.getId());
+
+        try (McpSyncClient ai = connect(member)) {
+            assertEquals(List.of("owner@example.com", "member@example.com"),
+                    call(ai, "list_members", Map.of("projectId", project.getId())).findValuesAsText("email"));
+            assertEquals("Solo el propietario puede asignar tareas", rejected(ai, "assign_task", toMember));
+        }
+        User outsider = saveUser("outsider");
+        try (McpSyncClient ai = connect(outsider)) {
+            rejected(ai, "list_members", Map.of("projectId", project.getId()));
+            rejected(ai, "assign_task", toMember);
+        }
+        try (McpSyncClient ai = connect(owner)) {
+            assertEquals("member@example.com", call(ai, "assign_task", toMember).path("assigneeEmail").asText());
+            assertEquals("El usuario no es colaborador del proyecto",
+                    rejected(ai, "assign_task", Map.of("taskId", task.getId(), "userId", outsider.getId())));
+        }
+        assertEquals(member.getId(), jdbcTemplate.queryForObject("SELECT assigned_to FROM tasks", Long.class));
+    }
+
+    @Test
     void anAiGetsTheReasonWhenItsDataIsWrong() {
         Long id = project.getId();
         try (McpSyncClient ai = connect(owner)) {
@@ -168,8 +192,8 @@ class McpServerTest {
     @Test
     void anAiCannotDeleteAnything() {
         try (McpSyncClient ai = connect(owner)) {
-            assertEquals(Set.of("list_projects", "list_tasks", "get_task", "project_progress",
-                    "create_task", "update_task", "change_task_status"),
+            assertEquals(Set.of("list_projects", "list_members", "list_tasks", "get_task", "project_progress",
+                    "create_task", "update_task", "change_task_status", "assign_task"),
                     ai.listTools().tools().stream().map(Tool::name).collect(Collectors.toSet()));
         }
     }
@@ -177,7 +201,7 @@ class McpServerTest {
     @Test
     void anAiKnowsWhichActionsReplaceData() {
         try (McpSyncClient ai = connect(owner)) {
-            assertEquals(Set.of("update_task", "change_task_status"),
+            assertEquals(Set.of("update_task", "change_task_status", "assign_task"),
                     ai.listTools().tools().stream().filter(tool -> tool.annotations().destructiveHint())
                             .map(Tool::name).collect(Collectors.toSet()));
         }

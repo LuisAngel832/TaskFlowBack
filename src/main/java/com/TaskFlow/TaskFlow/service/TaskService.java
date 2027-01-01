@@ -205,10 +205,6 @@ public class TaskService {
                         .map(ProjectMember::getUser)
                         .orElseThrow(() -> new ResourceNotFoundException("El usuario no es colaborador del proyecto"));
 
-        if (task.getAssignedTo() != null) {
-            throw new AccessDeniedException("La tarea ya tiene un usuario asignado");
-        }
-
         task.setAssignedTo(assignee);
 
         taskRepository.save(task);

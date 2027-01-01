@@ -66,6 +66,10 @@ public class TaskTools {
                         "Lista los proyectos del usuario, propios o en los que participa.",
                         schema(List.of(), Map.of()),
                         (user, args) -> projectService.getAllMyProjects(user.getId())),
+                reads("list_members", "Ver miembros",
+                        "Lista a las personas de un proyecto, incluido el dueño, con su userId y su correo.",
+                        schema(List.of("projectId"), map("projectId", PROJECT_ID)),
+                        (user, args) -> projectService.getMembers(id(args, "projectId"), user.getId())),
                 reads("list_tasks", "Ver tareas",
                         "Lista las tareas de un proyecto en forma breve, primero las más nuevas. Usa los filtros para pedir solo las necesarias. Si hasMore es true, hay más en la página siguiente.",
                         schema(List.of("projectId"), map("projectId", PROJECT_ID, "status", STATUS,
@@ -85,7 +89,7 @@ public class TaskTools {
                         "Crea una tarea. Solo puede hacerlo el dueño del proyecto. Sin prioridad queda en MEDIUM; la fecha es opcional.",
                         schema(List.of("projectId", "title"), map("projectId", PROJECT_ID, "title", TITLE,
                                 "description", DESCRIPTION, "priority", PRIORITY, "dueDate", DUE_DATE,
-                                "assigneeEmail", text("Correo del dueño o de un miembro del proyecto"))),
+                                "assigneeEmail", text("Correo de una persona del proyecto, de list_members"))),
                         (user, args) -> taskService.createTask(read(args, CreateTaskRequest.class), user.getId())),
                 changes("update_task", "Editar una tarea",
                         "Cambia solo los datos indicados. Solo puede hacerlo el dueño del proyecto. Para el estado usa change_task_status.",
@@ -94,7 +98,11 @@ public class TaskTools {
                         (user, args) -> taskService.updateTask(id(args, "taskId"), read(args, UpdateTaskRequest.class), user.getId())),
                 changes("change_task_status", "Cambiar el estado", "Mueve una tarea a TO_DO, IN_PROGRESS o DONE. Pueden hacerlo el dueño y los miembros del proyecto.",
                         schema(List.of("taskId", "status"), map("taskId", TASK_ID, "status", STATUS)),
-                        (user, args) -> taskService.changeStatus(id(args, "taskId"), read(args, ChangeStatusRequest.class), user.getId())));
+                        (user, args) -> taskService.changeStatus(id(args, "taskId"), read(args, ChangeStatusRequest.class), user.getId())),
+                changes("assign_task", "Asignar una tarea",
+                        "Asigna una tarea a una persona del proyecto; si ya tenía a otra, la sustituye. Solo puede hacerlo el dueño del proyecto.",
+                        schema(List.of("taskId", "userId"), map("taskId", TASK_ID, "userId", integer("ID de la persona, de list_members", 1, null))),
+                        (user, args) -> taskService.assignedTask(id(args, "userId"), id(args, "taskId"), user.getId())));
     }
 
     private Object listTasks(User user, Map<String, Object> args) {

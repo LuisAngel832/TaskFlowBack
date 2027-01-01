@@ -21,7 +21,7 @@
 ### Amarillo: ~90 % de completitud (estimación, no métrica; en la auditoría inicial, Rojo, ~60 %)
 
 1. Los cinco riesgos críticos iniciales están resueltos o descartados. Los permisos, la gestión de miembros y los intentos de login y registro se controlan en el servidor.
-2. Una IA puede crear, editar y seguir tareas con los permisos de un usuario. Hay 89 pruebas automáticas, 15 de ellas con un PostgreSQL real. El CI ejecuta las pruebas en cada push y pull request, y debe pasar para fusionar en `master` y `develop`.
+2. Una IA puede crear, editar, asignar y seguir tareas con los permisos de un usuario. Hay 91 pruebas automáticas, 16 de ellas con un PostgreSQL real. El CI ejecuta las pruebas en cada push y pull request, y debe pasar para fusionar en `master` y `develop`.
 3. El frontend aún no admite tareas sin fecha. Para desplegar con garantías falta la configuración de producción.
 
 ---
@@ -62,7 +62,7 @@ No se encontraron mocks, stubs ni datos quemados en `src/main/java`.
 | Desasignar una tarea | Sí | Solo si es el asignado | 403 |
 | Cambiar el estado de una tarea | Sí | Sí | 403 |
 
-Una IA tiene los permisos del dueño de su token, pero no dispone de acciones para eliminar, gestionar miembros ni asignar tareas ya creadas. Para asignar una al crearla necesita el correo de la persona, y solo puede verlo en otra tarea suya. **[P]**
+Una IA tiene los permisos del dueño de su token, pero no dispone de acciones para eliminar, añadir o expulsar miembros, ni dejar una tarea sin asignar. **[P]**
 
 El listado de tareas de un proyecto no da error a un ajeno: le devuelve una lista vacía. La IA, en cambio, recibe un rechazo. No todas las combinaciones tienen una prueba permanente en el repositorio: varias se comprobaron por HTTP en la copia con H2.
 
@@ -72,8 +72,8 @@ El listado de tareas de un proyecto no da error a un ajeno: le devuelve una list
 - Límite de intentos en ventanas de 15 minutos: 5 logins fallidos por cuenta e IP, 30 por IP y 10 registros por IP. Al superarlo se responde 429 con `Retry-After`. **[P]**
 - Crear, listar, editar, transferir y eliminar proyectos. El borrado elimina sus tareas. **[P]**
 - Listar, añadir y expulsar miembros, y salir de un proyecto. Las tareas de quien sale quedan sin asignar. **[P]**
-- Crear, leer, actualizar, asignar, desasignar y eliminar tareas. Para crearlas basta el título; las respuestas incluyen el ID, el nombre y el correo de la persona asignada. **[P]**
-- Conexión con una IA en `/mcp`: 7 acciones para ver proyectos y tareas, ver el avance, crear, editar y cambiar el estado. **[P]**
+- Crear, leer, actualizar, asignar, reasignar, desasignar y eliminar tareas. Para crearlas basta el título; las respuestas incluyen el ID, el nombre y el correo de la persona asignada. **[P]**
+- Conexión con una IA en `/mcp`: 9 acciones para ver proyectos, personas y tareas, ver el avance, crear, editar, asignar y cambiar el estado. **[P]**
 - Tokens personales para esa conexión: caducan, se pueden revocar, no valen en el resto de la API y solo se guarda su huella. **[P]**
 - Errores 400, 401, 403, 404, 405, 409 y 429 para los casos probados. **[P]**
 - Migraciones versionadas con Flyway, probadas en una base vacía, en una copia de la estructura local y en una creada por Hibernate. **[P]** La base local las usa desde el 2026-12-28. **[R]**
@@ -82,11 +82,10 @@ El listado de tareas de un proyecto no da error a un ajeno: le devuelve una list
 
 ### A medias
 
-- **Reasignar tareas:** si la tarea ya tiene a alguien, asignarla a otra persona devuelve 403 "No tienes permiso", también al dueño (`service/TaskService.java:209`). Hay que desasignarla antes. **[P]**
 - **Cuerpos que no son JSON:** `text/plain` devuelve 500 en lugar de 415. **[P]**
 - **Fechas:** `dueDate` se puede cambiar, pero no quitar. **[P]**
 - **Prioridad:** al actualizar solo se acepta en mayúsculas, y el error 400 muestra el nombre interno de la clase. **[P]**
-- **Autoría de la IA:** sus tareas figuran como creadas por el usuario del token; no se distinguen de las suyas. Al editar, el texto anterior se pierde, porque no hay historial. **[P]**
+- **Autoría de la IA:** sus tareas figuran como creadas por el usuario del token; no se distinguen de las suyas. Al editar o reasignar, el dato anterior se pierde, porque no hay historial. **[P]**
 - **Salir con la ruta antigua:** `DELETE /projects/{id}/` está obsoleta, pero sigue activa (`controller/ProjectController.java:129`). Si falta la barra final y llama el dueño, se elimina el proyecto. **[C]**
 - **Swagger de `/register`:** dice que un correo en uso devuelve 400 y que la respuesta incluye un token (`controller/AuthController.java:51`, `:55`); en realidad devuelve 409 y el token es `null`. **[P]**
 - **Roles:** `ADMIN` existe en `entity/Role.java`, pero ninguna regla lo usa. **[C]**
@@ -108,15 +107,15 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 | JWT | 70 | Parcial | `security/JwtAuthenticationFilter.java:64` oculta los errores | Registrar errores, decidir sobre refresh y revocación |
 | Proyectos | 95 | Parcial | `ProjectServiceTest`, `DatabaseTest` | Retirar la ruta obsoleta `DELETE /projects/{id}/` |
 | Miembros | 90 | Parcial | `ProjectServiceTest`; `service/ProjectService.java:128`, `:182`, `:207` | Prueba con base de datos de la lista de miembros |
-| Tareas | 90 | Parcial | `TaskServiceTest`, `DatabaseTest` | Unificar la prioridad, poder quitar la fecha, reasignar en un paso |
-| Conexión con una IA | 70 | Parcial | `McpServerTest`, `ApiTokenServiceTest` | Ver miembros y asignar tareas ya creadas, distinguir la autoría de la IA, comentarios e historial, acceso desde internet |
+| Tareas | 90 | Parcial | `TaskServiceTest`, `DatabaseTest` | Unificar la prioridad, poder quitar la fecha |
+| Conexión con una IA | 70 | Parcial | `McpServerTest`, `ApiTokenServiceTest` | Distinguir la autoría de la IA, comentarios e historial, acceso desde internet |
 | Persistencia | 90 | Parcial | `src/main/resources/db/migration`, `DatabaseTest`, `TaskFlowApplicationTests` | Quitar `@Data` de entidades |
 | Manejo de errores | 90 | Parcial | `GlobalExceptionHandlerTest` | Error 415, logger, un solo formato de error |
 | Validación de entrada | 90 | Parcial | `RequestValidationTest` | Mensajes para enums inválidos |
 | Roles | 20 | Parcial | `entity/Role.java` | Definir su uso o eliminar `ADMIN` |
 | OpenAPI | 90 | Parcial | `security/OpenApiConfig.java` | Corregir `/register` |
 | Configuración y README | 90 | Parcial | Probados en copia limpia con H2 | Probar con un PostgreSQL nuevo |
-| Pruebas | 80 | Parcial | 74 sin base de datos y 15 con PostgreSQL | Pruebas de punta a punta de la API REST |
+| Pruebas | 80 | Parcial | 75 sin base de datos y 16 con PostgreSQL | Pruebas de punta a punta de la API REST |
 | CI | 95 | Parcial | `.github/workflows/ci.yml` | Reintentar cuando falla una descarga de Maven |
 | Dependencias | 75 | Parcial | `pom.xml:8`, `:32` | Pasar a Spring Boot 4, actualizar `reactor-core` |
 | Despliegue | 5 | Faltante | Solo ejemplos en `README.md` | Dockerfile, compose y configuración de producción |
@@ -133,14 +132,14 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 | 2. Cambio `username` → `name` sin migración | No afecta a la base local **[R]** | La tabla ya usa `name`. Otra base que conserve `username` sí necesitaría renombrar la columna |
 | 3. Borrar proyectos con tareas daba 500 | Resuelto en bases nuevas **[P]** | `@OnDelete(CASCADE)` en `entity/Task.java:58`. La base local ya tenía esa regla **[R]**. Las bases creadas por Hibernate con una versión anterior deben recrear la clave foránea |
 | 4. Configuración documentada no arrancaba | Resuelto **[P]** | `application.properties.example` y `README.md` corregidos |
-| 5. Sin pruebas y errores mal clasificados | Resuelto en lo esencial **[P]** | 89 pruebas y manejadores 4xx |
+| 5. Sin pruebas y errores mal clasificados | Resuelto en lo esencial **[P]** | 91 pruebas y manejadores 4xx |
 
-**Resuelto después:** el listado de proyectos omitía los que no tienen miembros, no había CI, no se podía expulsar a nadie, quien salía conservaba sus tareas, se podían probar contraseñas sin límite, las respuestas no indicaban a quién estaba asignada cada tarea, el esquema no estaba en el repositorio, las consultas de los listados no tenían prueba permanente, se podía fusionar con el CI en rojo y la base local no usaba Flyway. Los avisos de seguridad conocidos en las dependencias bajaron de 81 a 12 (base de datos OSV, 2026-12-26); con la conexión para la IA son 14 (2026-12-29).
+**Resuelto después:** el listado de proyectos omitía los que no tienen miembros, no había CI, no se podía expulsar a nadie, quien salía conservaba sus tareas, se podían probar contraseñas sin límite, las respuestas no indicaban a quién estaba asignada cada tarea, el esquema no estaba en el repositorio, las consultas de los listados no tenían prueba permanente, se podía fusionar con el CI en rojo, la base local no usaba Flyway y había que desasignar una tarea antes de pasarla a otra persona. Los avisos de seguridad conocidos en las dependencias bajaron de 81 a 12 (base de datos OSV, 2026-12-26); con la conexión para la IA son 14 (2026-12-29).
 
 ### Top 5 actual
 
 1. **El frontend no admite tareas sin fecha.**
-   - **Impacto:** fallará al ordenar la lista en cuanto haya una, y la IA puede crearlas **[C]**.
+   - **Impacto:** en cuanto un proyecto tiene una, su página se sustituye por un error, y la IA puede crearlas **[P]**.
    - **Causa:** ordena por `dueDate` sin contemplar que sea `null`.
    - **Acción:** adaptarlo antes de fusionar la conexión con la IA.
 2. **No hay configuración de producción.**
@@ -202,15 +201,15 @@ Los porcentajes son estimaciones a partir de la evidencia citada.
 ./mvnw test
 ```
 
-Resultado del 2026-12-29: 89 de 89. No hace falta `application.properties`: las 15 que usan base de datos arrancan un PostgreSQL 16 temporal y nunca se conectan a la configurada.
+Resultado del 2026-12-30: 91 de 91. No hace falta `application.properties`: las 16 que usan base de datos arrancan un PostgreSQL 16 temporal y nunca se conectan a la configurada.
 
-El 2026-12-30, además, Claude Sonnet resolvió cuatro peticiones en lenguaje normal con datos de ejemplo: ver el avance, crear una tarea, editar otra y dos cambios que no están disponibles. Las cuatro respuestas coincidieron con la base. **[P]**
+El 2026-12-30, además, Claude Sonnet resolvió seis peticiones en lenguaje normal con datos de ejemplo: ver el avance, crear tareas, editarlas, asignarlas y pasarlas de una persona a otra. Cuando se le pidió borrar una, dijo que no podía. Las seis respuestas coincidieron con la base. **[P]**
 
 Se necesita JDK 21. El `JAVA_HOME` de esta máquina apuntaba a JDK 17 el 2026-12-25, y con él no compila.
 
 ## Supuestos / No pude verificar
 
-- **Base local:** las migraciones `V3` y `V4` aún no se han aplicado en ella. Se probaron en bases desechables con PostgreSQL 13.22 y filas de ejemplo.
+- **Base local:** las migraciones `V3` y `V4` aún no se han aplicado en ella. Se probaron en bases desechables con PostgreSQL 13.22, también con una copia restaurada de la base local, cuyas filas no cambiaron.
 - **Conexión con una IA:** la prueba con Claude Sonnet usó el cliente oficial de MCP para Node desde la terminal. Claude Code también se conectó, pero falta usar las acciones desde él.
 - **Docker:** no se ejecutó. Del compose solo se validó la sintaxis.
 - **Límite de intentos detrás de un proxy real:** se probó con cabeceras `X-Forwarded-For` simuladas, no con Nginx ni con un servicio de hosting.
