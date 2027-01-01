@@ -115,7 +115,7 @@ public class TaskController {
         return ResponseEntity.ok(response);
     }
 
-    @Operation(summary = "Asignar tarea a un usuario", description = "Asigna una tarea existente a un miembro del proyecto.")
+    @Operation(summary = "Asignar tarea a un usuario", description = "Asigna una tarea existente a un miembro del proyecto o al propietario. Si ya tenía a otra persona, la sustituye.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Tarea asignada exitosamente"),
         @ApiResponse(responseCode = "403", description = "Solo el propietario del proyecto puede asignar tareas"),

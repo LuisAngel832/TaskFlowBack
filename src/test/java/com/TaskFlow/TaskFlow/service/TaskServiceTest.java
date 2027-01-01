@@ -202,6 +202,16 @@ class TaskServiceTest {
     }
 
     @Test
+    void ownerCanPassATaskToAnotherPerson() {
+        task.setAssignedTo(owner);
+
+        taskService.assignedTask(MEMBER_ID, TASK_ID, OWNER_ID);
+
+        assertSame(member, task.getAssignedTo());
+        verify(taskRepository).save(task);
+    }
+
+    @Test
     void taskWithoutAssigneeReturnsNullAssigneeFields() {
         assertAssignee(taskService.getTaskById(PROJECT_ID, TASK_ID, OWNER_ID), null, null, null);
     }

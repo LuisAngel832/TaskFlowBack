@@ -16,7 +16,9 @@ public class TaskMapper {
         Task task = new Task();
         task.setTitle(request.getTitle());
         task.setDescription(request.getDescription());
-        task.setPriority(EnumPriorityTask.valueOf(request.getPriority().toUpperCase()));
+        if (request.getPriority() != null) {
+            task.setPriority(EnumPriorityTask.valueOf(request.getPriority().toUpperCase()));
+        }
         task.setDueDate(request.getDueDate());
         task.setProject(project);
         return task;
@@ -30,7 +32,7 @@ public class TaskMapper {
             task.getDescription(),
             task.getStatus().name(),
             task.getPriority().name(),
-            task.getDueDate().toString(),
+            task.getDueDate() != null ? task.getDueDate().toString() : null,
             task.getProject().getId(),
             assignee != null ? assignee.getId() : null,
             assignee != null ? assignee.getName() : null,

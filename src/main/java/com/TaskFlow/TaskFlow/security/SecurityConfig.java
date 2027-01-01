@@ -25,6 +25,8 @@ public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
+    private final ApiTokenAuthenticationFilter apiTokenAuthenticationFilter;
+
     private final JwtAuthenticationEntryPoint authenticationEntryPoint;
     
     private final JwtAccessDeniedHandler accessDeniedHandler;
@@ -32,12 +34,14 @@ public class SecurityConfig {
     private final UserRepository userRepository;
 
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter,
+                          ApiTokenAuthenticationFilter apiTokenAuthenticationFilter,
                           CustomUserDetailsService userDetailsService,
                           JwtAuthenticationEntryPoint authenticationEntryPoint,
                           JwtAccessDeniedHandler accessDeniedHandler,
                           UserRepository userRepository
                           ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.apiTokenAuthenticationFilter = apiTokenAuthenticationFilter;
         this.authenticationEntryPoint = authenticationEntryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
         this.userRepository = userRepository;
@@ -64,7 +68,8 @@ public class SecurityConfig {
                 .accessDeniedHandler(accessDeniedHandler)
             )
             
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(apiTokenAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

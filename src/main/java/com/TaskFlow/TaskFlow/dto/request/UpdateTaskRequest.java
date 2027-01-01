@@ -30,7 +30,8 @@ public class UpdateTaskRequest {
     @Schema(description = "Nueva prioridad de la tarea", example = "MEDIUM", allowableValues = {"LOW", "MEDIUM", "HIGH"})
     private String priority;
 
-    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
+    // Con un espacio o con la T que se usa al crear
+    @JsonFormat(pattern = "yyyy-MM-dd[ ]['T']HH:mm:ss")
     @Schema(description = "Nueva fecha de vencimiento", example = "2026-03-01 14:00:00")
     private LocalDateTime dueDate;
 }
